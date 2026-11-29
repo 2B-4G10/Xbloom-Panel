@@ -22,7 +22,9 @@ jobs:
     steps:
       - name: Merge the PR
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The maintenance token can merge changes to workflow files (the built-in one can't),
+          # and its merge starts the checks on main. Only gh runs here: no PR code is checked out.
+          GH_TOKEN: ${{ secrets.MAINTENANCE_TOKEN || github.token }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
