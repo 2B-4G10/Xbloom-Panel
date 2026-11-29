@@ -153,9 +153,10 @@ jobs:
           echo "VER=$VER" >> "$GITHUB_ENV"
           cat notes.md
 
+      # With MAINTENANCE_TOKEN set, the release is published in the owner's name.
       - name: Publish the release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MAINTENANCE_TOKEN || github.token }}
           VER: ${{ needs.build.outputs.version }}
           BETA: ${{ inputs.beta || false }}
         run: |
