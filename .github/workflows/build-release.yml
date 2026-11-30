@@ -8,6 +8,7 @@ name: Build & release firmware
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "src/**"
       - "include/**"
@@ -40,7 +41,9 @@ permissions:
 jobs:
   # Decides whether this run publishes a release (weekly/manual runs with changes only).
   check:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # a few seconds
     outputs:
       release: ${{ steps.decide.outputs.release }}
       prev: ${{ steps.decide.outputs.prev }}
@@ -98,6 +101,7 @@ jobs:
     needs: [check, build]
     if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a few seconds; uploads the firmware files
     permissions:
       contents: write
     steps:

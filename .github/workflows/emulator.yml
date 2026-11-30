@@ -18,6 +18,7 @@ on:
       - ".github/workflows/emulator.yml"
       - ".github/actions/build-firmware/**"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "src/**"
       - "include/**"
@@ -33,6 +34,7 @@ permissions:
 
 jobs:
   emulator:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

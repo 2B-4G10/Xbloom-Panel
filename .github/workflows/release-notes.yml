@@ -17,6 +17,7 @@ permissions:
 jobs:
   notes:
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # a few seconds
     steps:
       - uses: actions/checkout@v7
       - name: Update the release pages
