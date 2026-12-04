@@ -23,22 +23,17 @@ jobs:
     steps:
       - name: Merge the PR
         env:
-          # The maintenance token can merge changes to workflow files (the built-in one can't),
-          # and its merge starts the checks on main. Only gh runs here: no PR code is checked out.
-          MAINT: ${{ secrets.MAINTENANCE_TOKEN }}
-          FALLBACK: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # Use the maintenance token only if GitHub accepts it (see .github/actions/pick-token).
-          if [ -n "$MAINT" ] && GH_TOKEN="$MAINT" gh api "repos/$GITHUB_REPOSITORY" --jq .id >/dev/null 2>&1; then
-            export GH_TOKEN="$MAINT"
-          else
-            [ -n "$MAINT" ] && echo "::warning title=MAINTENANCE_TOKEN rejected::Using the built-in token, which can't merge changes to workflow files."
-            export GH_TOKEN="$FALLBACK"
-          fi
           PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number,headRefOid,author \
                --jq ".[] | select(.headRefOid == \"$SHA\" and .author.login == \"app/dependabot\") | .number")
           if [ -z "$PR" ]; then echo "No open Dependabot PR at $SHA (already merged, or updated since)."; exit 0; fi
-          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
-          echo "✓ Merged #$PR; it will be in the next weekly release."
+          # The built-in token can't merge changes to workflow files: such PRs stay open for a
+          # one-click merge on GitHub instead of failing this run.
+          if gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch; then
+            echo "✓ Merged #$PR; it will be in the next weekly release."
+          else
+            echo "::notice title=Merge #$PR by hand::It changes workflow files, which the built-in token can't merge. It passed its build: merge it on GitHub."
+          fi

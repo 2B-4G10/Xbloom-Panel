@@ -157,14 +157,9 @@ jobs:
           echo "VER=$VER" >> "$GITHUB_ENV"
           cat notes.md
 
-      # With a working MAINTENANCE_TOKEN, the release is published in the owner's name.
-      - uses: ./.github/actions/pick-token
-        with:
-          maintenance: ${{ secrets.MAINTENANCE_TOKEN }}
-          fallback: ${{ github.token }}
       - name: Publish the release
         env:
-          GH_TOKEN: ${{ env.TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           VER: ${{ needs.build.outputs.version }}
           BETA: ${{ inputs.beta || false }}
         run: |
