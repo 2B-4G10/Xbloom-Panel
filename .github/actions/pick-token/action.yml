@@ -1,0 +1,27 @@
+name: Pick the token
+description: >
+  Uses the maintenance token if GitHub accepts it, otherwise the built-in token with a
+  warning, so a revoked or mistyped MAINTENANCE_TOKEN never fails a run. The choice is
+  put in the TOKEN environment variable for the steps after it.
+inputs:
+  maintenance:
+    description: secrets.MAINTENANCE_TOKEN (may be empty)
+    required: false
+  fallback:
+    description: github.token
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MAINT: ${{ inputs.maintenance }}
+        FALLBACK: ${{ inputs.fallback }}
+      run: |
+        if [ -n "$MAINT" ] && GH_TOKEN="$MAINT" gh api "repos/$GITHUB_REPOSITORY" --jq .id >/dev/null 2>&1; then
+          echo "TOKEN=$MAINT" >> "$GITHUB_ENV"
+          echo "Using MAINTENANCE_TOKEN."
+        else
+          [ -n "$MAINT" ] && echo "::warning title=MAINTENANCE_TOKEN rejected::GitHub refused the MAINTENANCE_TOKEN secret (revoked, expired or no access to this repo). Using the built-in token; save a working one with: gh secret set MAINTENANCE_TOKEN -R $GITHUB_REPOSITORY"
+          echo "TOKEN=$FALLBACK" >> "$GITHUB_ENV"
+        fi

@@ -31,9 +31,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-          # Pushed with the maintenance token, so the bump gets the emulator and other checks
-          # (pushes made with the built-in token start no workflows).
-          token: ${{ secrets.MAINTENANCE_TOKEN || github.token }}
+      - uses: ./.github/actions/pick-token
+        with:
+          maintenance: ${{ secrets.MAINTENANCE_TOKEN }}
+          fallback: ${{ github.token }}
+      # Pushed with the maintenance token when it works, so the bump gets the emulator and
+      # other checks (pushes made with the built-in token start no workflows).
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ env.TOKEN }}
 
       - name: Look for a newer ESP32 platform
         id: check
