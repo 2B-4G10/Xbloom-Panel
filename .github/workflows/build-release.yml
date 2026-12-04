@@ -26,8 +26,8 @@ on:
         description: Release even if nothing changed since the last release
         type: boolean
         default: false
-      beta:
-        description: "Beta: a pre-release, offered only to panels with Beta updates on (password)"
+      stable:
+        description: "Stable: offer it to every panel. Off (the default): a beta, only for panels with Beta updates on"
         type: boolean
         default: false
 
@@ -54,7 +54,7 @@ jobs:
       - id: decide
         env:
           EVENT: ${{ github.event_name }}
-          FORCE: ${{ inputs.force || inputs.beta || false }}
+          FORCE: ${{ inputs.force || false }}
         run: |
           PREV=$(git tag --merged HEAD --list 'v*-ds.*' --sort=-creatordate | head -1)
           echo "prev=$PREV" >> "$GITHUB_OUTPUT"
@@ -118,7 +118,7 @@ jobs:
         env:
           VER: ${{ needs.build.outputs.version }}
           PREV: ${{ needs.check.outputs.prev }}
-          BETA: ${{ inputs.beta || false }}
+          BETA: ${{ !inputs.stable }}  # every release is a beta unless Stable is ticked
         run: |
           TAG="v${VER}-ds.${GITHUB_RUN_NUMBER}"
           if [ -n "$PREV" ]; then RANGE=("$PREV..HEAD"); else RANGE=(-n 30 HEAD); fi
@@ -161,7 +161,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VER: ${{ needs.build.outputs.version }}
-          BETA: ${{ inputs.beta || false }}
+          BETA: ${{ !inputs.stable }}  # every release is a beta unless Stable is ticked
         run: |
           # A beta is a pre-release: /releases/latest (what every other panel follows) skips it.
           if [ "$BETA" = true ]; then KIND=(--prerelease); TITLE="xBloom Panel $VER beta · Double Shot (build ${GITHUB_RUN_NUMBER})"
@@ -171,7 +171,7 @@ jobs:
 
       # A beta keeps the notes for the real release, and stays out of the changelog.
       - name: Add it to CHANGELOG.md
-        if: ${{ !inputs.beta }}
+        if: ${{ inputs.stable == true }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

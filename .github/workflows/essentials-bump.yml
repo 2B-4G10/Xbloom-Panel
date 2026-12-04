@@ -43,6 +43,12 @@ jobs:
           if [ -z "$CUR" ] || [ -z "$NEW" ] || [ "$CUR" = "$NEW" ] || [ "$(printf '%s\n%s\n' "$CUR" "$NEW" | sort -V | tail -1)" != "$NEW" ]; then
             echo "✓ Platform is current."; echo "bump=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # Porting to a new major platform line (55.x -> 61.x: Arduino core 4) is on hold:
+          # only versions on the current line are tried. Remove this check to allow it again.
+          if [ "${NEW%%.*}" != "${CUR%%.*}" ]; then
+            echo "⏸ $NEW is a new major line; staying on $CUR (porting on hold)."
+            echo "bump=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           # A version that already failed is only retried once platformio.ini changes
           # (for example when the original project updates its libraries).
           KEY="$NEW@$(sha256sum platformio.ini | cut -c1-12)"
