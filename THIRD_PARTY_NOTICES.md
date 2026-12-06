@@ -1,7 +1,7 @@
 # Credits and third-party notices
 
 ## xBloom Panel — https://github.com/Mesh-one/Xbloom-panel
-The idea for this firmware, and the look of its screens, come from xBloom Panel by Mansour Alshekhi and Meshari Aldakhil (github.com/Mesh-one/Xbloom-panel; MIT, same licence text as below). Its copyright notice moved from Mansour Alshekhi to Meshari Aldakhil on 30 Nov 2026; both are kept here. The code here is a new implementation by Double Shot.
+The idea for this firmware, and the look of its screens, come from xBloom Panel by Mansour Alshekhi and Meshari Aldakhil (MIT, same licence text as below). Its notice reads "Copyright (c) 2026 Meshari Aldakhil" since 30 Nov 2026, and "Copyright (c) 2026 Mansour Alshekhi" before that; both are kept here. The code here is a new implementation by Double Shot.
 
 ## xbloom-py — https://github.com/Alshekhi/xbloom-py
 The xBloom BLE protocol (frame layout, command codes, recipe encoding) as used in src/xbloom_protocol.cpp was learned from xbloom-py; the code is our own.
@@ -9,7 +9,6 @@ The xBloom BLE protocol (frame layout, command codes, recipe encoding) as used i
 ```
 MIT License
 
-Copyright (c) 2026 Meshari Aldakhil
 Copyright (c) 2026 Mansour Alshekhi
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
