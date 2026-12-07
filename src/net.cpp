@@ -3,6 +3,7 @@
 #include "panel_net.h"
 
 #include <Arduino.h>
+#include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <Preferences.h>
 #include <Update.h>
@@ -14,6 +15,7 @@
 #include <mbedtls/sha256.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <ctype.h>
 #include <string.h>
 
 #include <algorithm>
@@ -46,6 +48,15 @@ uint32_t join_started = 0;
 net::Ap g_aps[MAX_APS];
 int g_ap_count = 0;
 volatile bool web_up = false, mdns_up = false, ntp_up = false;
+
+// ---- Wi-Fi setup from a phone: the panel's own hotspot and a page to pick the network ----
+constexpr uint32_t SETUP_MAX_MS = 15 * 60 * 1000;   // the hotspot turns itself off after this
+constexpr uint32_t SETUP_LINGER_MS = 20 * 1000;     // kept a little after joining: the phone sees "Connected"
+volatile bool want_setup = false, setup_on = false;
+bool setup_running = false;
+uint32_t setup_started = 0, setup_joined_at = 0;
+char g_setup_ssid[33] = "", g_setup_pass[16] = "";
+DNSServer dns;
 
 // ---- saved settings -------------------------------------------------------------
 struct {
@@ -467,17 +478,117 @@ void finish_upload() {
   reply_json(400, false, err);
 }
 
+// ---- the setup page (on the panel's hotspot) ------------------------------------------
+const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>xBloom Panel Wi-Fi</title>
+<style>:root{color-scheme:dark}body{background:#000;color:#fff;font:17px -apple-system,system-ui,sans-serif;max-width:440px;margin:auto;padding:24px}
+h1{font-size:26px;margin:0 0 6px}p{color:#aeaeb2;margin:0 0 20px}label{display:block;color:#8e8e93;font-size:14px;margin:16px 0 6px}
+select,input,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;border:0;padding:14px}
+select,input{background:#1c1c1e;color:#fff}button{background:#fff;color:#000;font-weight:600;margin-top:24px}
+#m{margin-top:20px;color:#aeaeb2}.ok{color:#34c759!important}.err{color:#ff6b6b!important}</style></head><body>
+<h1>Wi-Fi for your panel</h1><p>Pick your home network and type its password. The panel joins it and shows the result.</p>
+<form id="f"><label>Network</label><select id="s">%OPTIONS%<option value="">Other...</option></select>
+<input id="o" placeholder="Network name" style="display:none;margin-top:8px" maxlength="32">
+<label>Password</label><input id="p" type="password" placeholder="Password" maxlength="63" autocomplete="off">
+<button id="b">Join</button></form><div id="m"></div>
+<script>const $=i=>document.getElementById(i),m=$('m');
+$('s').onchange=()=>{$('o').style.display=$('s').value?'none':'block'};$('s').onchange();
+$('f').onsubmit=e=>{e.preventDefault();const n=$('s').value||$('o').value;if(!n){m.textContent='Choose a network.';return}
+$('b').disabled=true;m.className='';m.textContent='Joining '+n+'...';
+fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ssid='+encodeURIComponent(n)+'&pass='+encodeURIComponent($('p').value)})
+.then(r=>r.json()).then(j=>{if(!j.ok){m.className='err';m.textContent=j.error;$('b').disabled=false;return}poll()})
+.catch(()=>{m.className='err';m.textContent='Lost the panel. Try again.';$('b').disabled=false})};
+function poll(){fetch('/wifi/status').then(r=>r.json()).then(j=>{
+if(j.state=='connected'){m.className='ok';m.textContent='Connected to '+j.ssid+'. You can close this page.';return}
+if(j.state=='wrong'){m.className='err';m.textContent='Wrong password. Try again.';$('b').disabled=false;return}
+if(j.state=='notfound'){m.className='err';m.textContent='Network not found. Try again.';$('b').disabled=false;return}
+setTimeout(poll,1000)}).catch(()=>setTimeout(poll,1500))}
+</script></body></html>)HTML";
+
+String html_escape(const char *s) {
+  String out;
+  for (; *s; ++s) switch (*s) {
+      case '&': out += "&amp;"; break;
+      case '<': out += "&lt;"; break;
+      case '>': out += "&gt;"; break;
+      case '"': out += "&quot;"; break;
+      default: out += *s;
+    }
+  return out;
+}
+
+// True when the request came in over the panel's hotspot (not the home network).
+bool from_setup_hotspot() { return setup_running && server.client().localIP() == WiFi.softAPIP(); }
+
+void serve_setup_page() {
+  String options;
+  {
+    Locked l;
+    for (int i = 0; i < g_ap_count; ++i) {
+      const String name = html_escape(g_aps[i].ssid);
+      options += "<option value=\"";
+      options += name;
+      options += "\">";
+      options += name;
+      options += "</option>";
+    }
+  }
+  String page = FPSTR(SETUP_PAGE);
+  page.replace("%OPTIONS%", options);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "text/html", page);
+}
+
+void receive_setup() {
+  if (!from_setup_hotspot()) return server.send(403, "text/plain", "Forbidden");
+  const String ssid = server.arg("ssid"), pass = server.arg("pass");
+  if (ssid.isEmpty() || ssid.length() > 32) return reply_json(400, false, "Choose a network.");
+  if (pass.length() > 63 || (pass.length() > 0 && pass.length() < 8))
+    return reply_json(400, false, "Wi-Fi passwords are 8 to 63 characters.");
+  net::join(ssid.c_str(), pass.c_str());
+  reply_json(200, true);
+}
+
+void setup_status() {
+  const char *state = g_wifi == net::Wifi::Connected       ? "connected"
+                      : g_wifi == net::Wifi::WrongPassword ? "wrong"
+                      : g_wifi == net::Wifi::NotFound      ? "notfound"
+                                                           : "connecting";
+  String body = String("{\"state\":\"") + state + "\",\"ssid\":\"";
+  {
+    Locked l;
+    for (const char *c = g_ssid; *c; ++c) {
+      if (*c == '"' || *c == '\\') body += '\\';
+      if ((uint8_t)*c >= 0x20) body += *c;
+    }
+  }
+  body += "\"}";
+  server.send(200, "application/json", body);
+}
+
+// Phones check for a captive portal at fixed addresses: send them to the setup page.
+void captive_redirect() {
+  if (!from_setup_hotspot()) return server.send(404, "text/plain", "Not found");
+  server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
+  server.send(302, "text/plain", "");
+}
+
+void start_web() {
+  if (web_up) return;
+  const char *keep[] = {"Content-Length"};
+  server.collectHeaders(keep, 1);
+  server.on("/", HTTP_GET, [] { from_setup_hotspot() ? serve_setup_page() : serve_page(); });
+  server.on("/update", HTTP_POST, finish_upload, receive_upload);
+  server.on("/wifi", HTTP_POST, receive_setup);
+  server.on("/wifi/status", HTTP_GET, setup_status);
+  server.onNotFound(captive_redirect);
+  server.begin();
+  web_up = true;
+}
+
 // Web server, mDNS name and NTP, started once the first time Wi-Fi connects.
 void start_online_services() {
-  if (!web_up) {
-    const char *keep[] = {"Content-Length"};
-    server.collectHeaders(keep, 1);
-    server.on("/", HTTP_GET, serve_page);
-    server.on("/update", HTTP_POST, finish_upload, receive_upload);
-    server.onNotFound([] { server.send(404, "text/plain", "Not found"); });
-    server.begin();
-    web_up = true;
-  }
+  start_web();
   if (!mdns_up && MDNS.begin(HOST)) {
     MDNS.addService("http", "tcp", 80);
     mdns_up = true;
@@ -488,6 +599,20 @@ void start_online_services() {
   }
 }
 
+// A new hotspot name and password each time: only someone in front of the panel can join.
+void make_setup_credentials() {
+  static const char CHARS[] = "abcdefghjkmnpqrstuvwxyz23456789";  // no 0/o, 1/l/i
+  char pass[9];
+  for (int i = 0; i < 8; ++i) pass[i] = CHARS[esp_random() % (sizeof CHARS - 1)];
+  pass[8] = 0;
+  char ssid[33];
+  snprintf(ssid, sizeof ssid, "xBloom-Panel-%.4s", g_panel_id);
+  for (char *c = ssid + 13; *c; ++c) *c = toupper(*c);
+  Locked l;
+  strlcpy(g_setup_ssid, ssid, sizeof g_setup_ssid);
+  strlcpy(g_setup_pass, pass, sizeof g_setup_pass);
+}
+
 // ---- Wi-Fi ------------------------------------------------------------------------
 void on_wifi_event(WiFiEvent_t ev, WiFiEventInfo_t info) {
   if (ev == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) last_disconnect = info.wifi_sta_disconnected.reason;
@@ -495,6 +620,19 @@ void on_wifi_event(WiFiEvent_t ev, WiFiEventInfo_t info) {
 }
 
 #ifdef XB_EMULATOR
+// Emulator build: no radio, so the hotspot is only pretended.
+void start_setup() {
+  make_setup_credentials();
+  setup_running = true;
+  setup_started = millis();
+  setup_joined_at = 0;
+  Serial.printf("[wifi] (simulated) setup hotspot %s\n", g_setup_ssid);
+}
+void stop_setup() {
+  setup_running = false;
+  Serial.println("[wifi] (simulated) setup hotspot off");
+}
+
 // Emulator build: no radio. Simulated networks; "Home Wi-Fi" joins with the
 // password "coffee123", any other password is refused.
 void join_saved() {
@@ -536,8 +674,38 @@ void track_connection() {
   }
 }
 #else
+void start_setup() {
+  make_setup_credentials();
+  WiFi.mode(WIFI_AP_STA);  // the station side keeps scanning and joining
+  char ssid[33], pass[16];
+  {
+    Locked l;
+    strlcpy(ssid, g_setup_ssid, sizeof ssid);
+    strlcpy(pass, g_setup_pass, sizeof pass);
+  }
+  if (!WiFi.softAP(ssid, pass, 6, 0, 2)) {
+    Serial.println("[wifi] setup hotspot failed");
+    return;
+  }
+  dns.setErrorReplyCode(DNSReplyCode::NoError);
+  dns.start(53, "*", WiFi.softAPIP());  // every name leads to the panel: phones open the page by themselves
+  start_web();
+  setup_running = true;
+  setup_started = millis();
+  setup_joined_at = 0;
+  Serial.printf("[wifi] setup hotspot %s at %s\n", ssid, WiFi.softAPIP().toString().c_str());
+}
+
+void stop_setup() {
+  dns.stop();
+  WiFi.softAPdisconnect(false);
+  WiFi.mode(g_ssid[0] ? WIFI_STA : WIFI_OFF);
+  setup_running = false;
+  Serial.println("[wifi] setup hotspot off");
+}
+
 void join_saved() {
-  WiFi.mode(WIFI_STA);
+  WiFi.mode(setup_running ? WIFI_AP_STA : WIFI_STA);
   WiFi.setHostname(HOST);
   WiFi.setAutoReconnect(true);
   WiFi.disconnect(false, false);
@@ -554,8 +722,8 @@ void join_saved() {
 }
 
 void forget_network() {
-  WiFi.disconnect(true, true);
-  WiFi.mode(WIFI_OFF);
+  WiFi.disconnect(true, setup_running ? false : true);
+  WiFi.mode(setup_running ? WIFI_AP : WIFI_OFF);
   {
     Locked l;
     g_ssid[0] = g_password[0] = g_ip[0] = 0;
@@ -568,6 +736,7 @@ void forget_network() {
 // Networks, strongest first, each name once.
 void scan() {
   if (WiFi.getMode() == WIFI_OFF) WiFi.mode(WIFI_STA);
+  if (WiFi.getMode() == WIFI_AP) WiFi.mode(WIFI_AP_STA);
   scanning = true;
   const int found = WiFi.scanNetworks(false, false);
   Locked l;
@@ -639,6 +808,14 @@ void task(void *) {
       want_scan = false;
       scan();
     }
+    if (want_setup != setup_running) want_setup ? start_setup() : stop_setup();
+    if (setup_running) {  // off once joined (after a moment for the phone) or after 15 minutes
+      if (g_wifi == net::Wifi::Connected && !setup_joined_at) setup_joined_at = millis() | 1;
+      if (g_wifi != net::Wifi::Connected) setup_joined_at = 0;
+      if ((setup_joined_at && millis() - setup_joined_at > SETUP_LINGER_MS) || millis() - setup_started > SETUP_MAX_MS)
+        want_setup = false;
+    }
+    setup_on = setup_running;
     track_connection();
     online_updates();
     if (web_up) server.handleClient();
@@ -708,6 +885,14 @@ void join(const char *ssid, const char *password) {
 }
 
 void forget() { want_forget = true; }
+
+void wifi_setup(bool on) { want_setup = on; }
+bool wifi_setup_on() { return setup_on; }
+void setup_credentials(char *ssid, size_t ssid_n, char *pass, size_t pass_n) {
+  Locked l;
+  strlcpy(ssid, g_setup_ssid, ssid_n);
+  strlcpy(pass, g_setup_pass, pass_n);
+}
 
 void scan_start() {
   scanning = true;

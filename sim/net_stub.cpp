@@ -45,6 +45,13 @@ void snooze_update_day() {}
 bool update_snoozed() { return false; }
 bool pref_clock() { return true; }
 void set_pref_clock(bool) {}
+static bool setup_ = false;
+void wifi_setup(bool on) { setup_ = on; }
+bool wifi_setup_on() { return setup_; }
+void setup_credentials(char *ssid, size_t sn, char *pass, size_t pn) {
+  strncpy(ssid, setup_ ? "xBloom-Panel-3F2A" : "", sn);
+  strncpy(pass, setup_ ? "k7mq2xwe" : "", pn);
+}
 static int night_ = 0, city_ = 0;
 static bool hijri_ = true, prayer_ = true;
 int pref_night_mode() { return night_; }

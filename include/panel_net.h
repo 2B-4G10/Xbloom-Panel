@@ -2,6 +2,7 @@
 // Runs its own FreeRTOS task, so an update upload never freezes the screen.
 // Everything here is safe to call from the UI loop.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 #include <time.h>
 
@@ -24,6 +25,15 @@ const char *hostname();       // mDNS name, e.g. "xbloom-panel.local"
 bool has_saved_network();
 void join(const char *ssid, const char *pass);  // saves on success attempt
 void forget();
+
+// Setting up Wi-Fi from a phone: the panel opens its own hotspot (a new random password each
+// time, shown only on the panel as a QR code); a phone that joins it gets a page at
+// http://192.168.4.1 to pick the home network and type its password. The hotspot closes
+// 20 s after the panel joins, after 15 minutes, or when wifi_setup(false) is called.
+void wifi_setup(bool on);
+bool wifi_setup_on();
+void setup_credentials(char *ssid, size_t ssid_n, char *pass, size_t pass_n);  // "" until it is on
+const char *const SETUP_URL = "http://192.168.4.1";
 
 // Network scan (for the Wi-Fi screen)
 struct Ap { char ssid[33]; int8_t rssi; bool secure; };

@@ -928,6 +928,7 @@ void refresh_sync_row();
 void open_wifi(lv_event_t * = nullptr);
 void open_update(lv_event_t * = nullptr);
 void open_clock_options(lv_event_t * = nullptr);
+void open_wifi_qr(lv_event_t *);
 void format_clock(const struct tm &t, char *hm, size_t n);
 
 // Sleep-after choices, in drop-down order (minutes; 0 = never).
@@ -1131,6 +1132,93 @@ void refresh_sync_row() {
   set_text(st_sync_val, line);
 }
 
+// ---- Wi-Fi from a phone: two QR codes, join the panel's hotspot then open its page ----
+lv_obj_t *scr_wifiqr, *wq_join_qr, *wq_page_qr, *wq_creds, *wq_status, *wq_done;
+char wq_shown_ssid[33] = "";
+
+void close_wifi_qr(lv_event_t * = nullptr);
+void open_wifi(lv_event_t *);
+
+lv_obj_t *qr_card(lv_obj_t *scr, int x, int y, int w, int h, const char *step, const char *title, const char *sub,
+                  lv_obj_t **qr_out) {
+  lv_obj_t *card = box(scr, x, y, w, h, 0x1C1C1E, R);
+  lv_obj_t *badge = box(card, 16, 16, 32, 32, 0xFFFFFF, LV_RADIUS_CIRCLE);
+  lv_obj_center(text(badge, step, &inter_20b, hex(0x000000)));
+  lv_obj_t *t = text(card, title, &inter_20b, hex(TEXT));
+  fit_text(t, w - 80, 30);
+  lv_obj_set_pos(t, 60, 18);
+  lv_obj_t *st = text(card, sub, &inter_16, hex(SUB));
+  fit_text(st, w - 32, 24);
+  lv_obj_set_pos(st, 16, 56);
+  lv_obj_t *frame = box(card, (w - 196) / 2, 88, 196, 196, 0xFFFFFF, 12);  // a white quiet zone around the code
+  *qr_out = lv_qrcode_create(frame);
+  lv_qrcode_set_size(*qr_out, 176);
+  lv_qrcode_set_dark_color(*qr_out, hex(0x000000));
+  lv_qrcode_set_light_color(*qr_out, hex(0xFFFFFF));
+  lv_obj_center(*qr_out);
+  return card;
+}
+
+void build_wifi_qr() {
+  scr_wifiqr = new_screen(BG);
+  sub_header(scr_wifiqr, "Set up Wi-Fi from your phone", close_wifi_qr);
+  const int y = 92, h = 330, w = (W - 2 * M - G) / 2;
+  lv_obj_t *one = qr_card(scr_wifiqr, M, y, w, h, "1", "Join the panel's Wi-Fi", "Scan with your phone's camera.",
+                          &wq_join_qr);
+  wq_creds = text(one, "", &inter_16, hex(MUTED));
+  lv_obj_align(wq_creds, LV_ALIGN_BOTTOM_MID, 0, -14);
+  lv_obj_t *two = qr_card(scr_wifiqr, M + w + G, y, w, h, "2", "Open the setup page", "Then pick your network there.",
+                          &wq_page_qr);
+  lv_qrcode_update(wq_page_qr, net::SETUP_URL, strlen(net::SETUP_URL));
+  lv_obj_t *url = text(two, "192.168.4.1", &inter_16, hex(MUTED));
+  lv_obj_add_flag(url, RTL_KEEP);
+  lv_obj_align(url, LV_ALIGN_BOTTOM_MID, 0, -14);
+  wq_status = text(scr_wifiqr, "", &inter_20, hex(SUB));
+  fit_text(wq_status, W - 2 * M - 180, 30);
+  lv_obj_set_pos(wq_status, M + 4, y + h + 18);
+  wq_done = pill(scr_wifiqr, W - M - 150, y + h + 10, 150, 44, "Done", 0xFFFFFF, 0x000000, close_wifi_qr);
+}
+
+void refresh_wifi_qr() {
+  char ssid[33], pass[16];
+  net::setup_credentials(ssid, sizeof ssid, pass, sizeof pass);
+  if (strcmp(ssid, wq_shown_ssid) != 0 && ssid[0]) {  // the hotspot is up: show how to join it
+    strlcpy(wq_shown_ssid, ssid, sizeof wq_shown_ssid);
+    char data[96], line[96];
+    snprintf(data, sizeof data, "WIFI:T:WPA;S:%s;P:%s;;", ssid, pass);
+    lv_qrcode_update(wq_join_qr, data, strlen(data));
+    snprintf(line, sizeof line, tr("%s  |  password %s"), ssid, pass);
+    set_text(wq_creds, line);
+  }
+  const bool connected = net::state() == net::Wifi::Connected;
+  char status[96];
+  if (!net::wifi_setup_on() && !connected) strlcpy(status, tr("Starting the panel's Wi-Fi..."), sizeof status);
+  else if (connected) snprintf(status, sizeof status, tr("Connected to %s"), net::ssid());
+  else if (net::state() == net::Wifi::Connecting && net::has_saved_network())
+    snprintf(status, sizeof status, tr("Joining %s..."), net::ssid());
+  else if (net::state() == net::Wifi::WrongPassword) strlcpy(status, tr("Wrong password. Try again on your phone."), sizeof status);
+  else if (net::state() == net::Wifi::NotFound) strlcpy(status, tr("Network not found. Try again on your phone."), sizeof status);
+  else strlcpy(status, tr("Waiting for your phone..."), sizeof status);
+  set_text(wq_status, status);
+  set_text_color(wq_status, hex(connected ? GREEN : SUB), 0);
+  show(wq_done, connected);
+}
+
+void open_wifi_qr(lv_event_t *) {
+  wq_shown_ssid[0] = 0;
+  set_text(wq_creds, "");
+  lv_qrcode_update(wq_join_qr, " ", 1);
+  net::scan_start();  // the setup page lists what the panel can see
+  net::wifi_setup(true);
+  refresh_wifi_qr();
+  load(scr_wifiqr, Anim::PushLeft);
+}
+
+void close_wifi_qr(lv_event_t *) {
+  if (net::state() != net::Wifi::Connected) net::wifi_setup(false);  // once joined it closes by itself, after the phone sees it
+  open_wifi();
+}
+
 // ---- Wi-Fi screen: networks on the left, the current one on the right -------------
 void open_password(const char *ssid);
 
@@ -1223,6 +1311,7 @@ void build_wifi() {
     build_network_list();
   });
   wf_scan_lbl = lv_obj_get_child(scan, 0);
+  pill(scr_wifi, rx, 96 + 200 + G + 52 + G, rw, 52, "Set up from your phone", 0x2C2C2E, TEXT, open_wifi_qr);
 }
 
 void open_wifi(lv_event_t *) {
@@ -1904,6 +1993,7 @@ void refresh_net() {
     set_text(wf_scan_lbl, net::scan_running() ? "Scanning..." : "Scan again");
   }
   if (lv_screen_active() == scr_update) refresh_update();
+  if (lv_screen_active() == scr_wifiqr) refresh_wifi_qr();
   crash_prompt_tick();
   if (lv_obj_has_flag(cr_layer, LV_OBJ_FLAG_HIDDEN)) {  // one pop-up at a time
     whats_new_tick();
@@ -3528,6 +3618,7 @@ void begin() {
   build_brewer();
   build_scale();
   build_wifi();
+  build_wifi_qr();
   build_text_entry();
   build_editor();
   build_account();
@@ -3683,6 +3774,7 @@ void sim_show(int which, int recipe) {
     case 36: lv_screen_load(scr_home); open_whats_new(); break;
     case 37: lv_screen_load(scr_home); open_crash_prompt(); break;
     case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;
+    case 40: lv_screen_load(scr_home); open_wifi_qr(nullptr); break;
     case 39: {  // History with a few brews
       lv_dropdown_close(st_sleep_dd);
       lv_dropdown_close(st_lang_dd);
