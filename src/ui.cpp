@@ -23,6 +23,7 @@
 #include "dotfx.h"
 #include "emoji.h"
 #include "history.h"
+#include "settings_backup.h"
 #include "i18n.h"
 #include "islamic.h"
 #include "panel_net.h"
@@ -243,7 +244,11 @@ PanelRecipe *find(uint32_t uid) {
 }
 
 // Which Recipes-tab segment a recipe belongs to.
-int seg_of(const PanelRecipe &p) { return p.kind == KIND_SHARED ? 1 : p.kind == KIND_STARTER ? 2 : 0; }
+// Which Recipes segment lists it; -1: none (the settings backup is kept out of sight).
+int seg_of(const PanelRecipe &p) {
+  if (backup::is_backup(p)) return -1;
+  return p.kind == KIND_SHARED ? 1 : p.kind == KIND_STARTER ? 2 : 0;
+}
 
 // A plain object with no style, no scrolling and no taps.
 lv_obj_t *bare(lv_obj_t *parent, int x, int y, int w, int h) {
@@ -3159,11 +3164,103 @@ void open_editor(uint32_t uid) {
 // ============================================================================
 // xBloom account screen
 // ============================================================================
-lv_obj_t *scr_account, *ac_title, *ac_sub, *ac_msg, *ac_primary, *ac_primary_lbl, *ac_signout;
+lv_obj_t *scr_account, *ac_title, *ac_sub, *ac_msg, *ac_primary, *ac_primary_lbl, *ac_signout, *ac_backup, *ac_backup_sub,
+    *ac_restore;
 char ac_email[96];  // between the email and password steps of signing in
 cloud::Acct last_acct = (cloud::Acct)255;
 
 // "at 9:25 AM", or "not yet".
+// ---- settings backup -------------------------------------------------------------
+void refresh_account();
+PanelRecipe *backup_recipe() {
+  for (PanelRecipe &p : lib)
+    if (backup::is_backup(p)) return &p;
+  return nullptr;
+}
+
+backup::Settings current_settings() {
+  backup::Settings s;
+  s.brightness = net::pref_brightness();
+  s.sleep_min = net::pref_sleep_min();
+  s.clock = net::pref_clock() ? 1 : 0;
+  s.clock_color = net::pref_clock_color();
+  s.night_mode = net::pref_night_mode();
+  s.hijri = net::pref_hijri() ? 1 : 0;
+  s.prayer = net::pref_prayer() ? 1 : 0;
+  s.city = net::pref_city();
+  s.lang = net::pref_lang();
+  s.update_mode = net::update_mode();
+  s.crash_mode = net::crash_mode();
+  s.saved_at = net::time_valid() ? (int64_t)time(nullptr) : 0;
+  return s;
+}
+
+void refresh_backup_row() {
+  if (!ac_backup_sub) return;
+  backup::Settings s;
+  const PanelRecipe *p = backup_recipe();
+  const bool have = p && backup::from_recipe(*p, s);
+  show(ac_restore, have);
+  if (!have) return set_text(ac_backup_sub, "Not backed up yet");
+  if (p->dirty) return set_text(ac_backup_sub, "Saving...");
+  if (!s.saved_at) return set_text(ac_backup_sub, "Saved in your account");
+  struct tm t;
+  const time_t at = (time_t)s.saved_at;
+  localtime_r(&at, &t);
+  char hm[12], line[64];
+  format_clock(t, hm, sizeof hm);
+  snprintf(line, sizeof line, tr("Last backup %d/%d, %s %s"), t.tm_mday, t.tm_mon + 1, hm, tr(t.tm_hour < 12 ? "AM" : "PM"));
+  set_text(ac_backup_sub, line);
+}
+
+void backup_now() {
+  if (cloud::state() != cloud::Acct::SignedIn) return show_toast("Sign in to your xBloom account first");
+  PanelRecipe *existing = backup_recipe();
+  PanelRecipe p = existing ? *existing : PanelRecipe();
+  backup::to_recipe(current_settings(), p);
+  p.dirty = true;
+  if (existing) {
+    *existing = p;
+  } else {
+    assign_uid(p);
+    lib.push_back(p);
+  }
+  save_lib();
+  cloud::push(p);
+  refresh_backup_row();
+}
+
+// Takes the account's copy, then restarts so every screen follows (the language too).
+void restore_backup() {
+  backup::Settings s;
+  const PanelRecipe *p = backup_recipe();
+  if (!p || !backup::from_recipe(*p, s)) return show_toast("No settings backup in your account");
+  net::set_pref_brightness(s.brightness);
+  net::set_pref_sleep_min(s.sleep_min);
+  net::set_pref_clock(s.clock != 0);
+  net::set_pref_clock_color(s.clock_color);
+  net::set_pref_night_mode(s.night_mode);
+  net::set_pref_hijri(s.hijri != 0);
+  net::set_pref_prayer(s.prayer != 0);
+  net::set_pref_city(s.city);
+  net::set_pref_lang(s.lang);
+  net::set_update_mode(s.update_mode);
+  net::set_crash_mode(s.crash_mode);
+  show_toast(s.lang >= 1 ? "جارٍ إعادة التشغيل..." : "Restarting...");
+  lv_timer_set_repeat_count(lv_timer_create([](lv_timer_t *) { restart_panel(); }, 1200, nullptr), 1);
+}
+
+// After a sync: a backup this panel hasn't seen before (a new or reset panel) offers itself once.
+bool backup_offered = false;
+void offer_backup(bool had_backup) {
+  backup::Settings s;
+  const PanelRecipe *p = backup_recipe();
+  if (had_backup || backup_offered || !p || !backup::from_recipe(*p, s)) return;
+  backup_offered = true;
+  confirm("Restore your settings?", "Your xBloom account has settings backed up from a panel. Use them here? The panel restarts.",
+          "Restore", [] { restore_backup(); });
+}
+
 void sync_time(char *out, size_t n) {
   strlcpy(out, "not yet", n);
   const time_t synced = cloud::last_sync();
@@ -3179,7 +3276,7 @@ void refresh_account() {
     set_text(ac_title, cloud::email());
     int created = 0, shared = 0;
     for (const PanelRecipe &p : lib) {
-      if (p.id[0] && p.kind == KIND_MINE) ++created;
+      if (p.id[0] && p.kind == KIND_MINE && !backup::is_backup(p)) ++created;
       if (p.kind == KIND_SHARED) ++shared;
     }
     char when[32], summary[128];
@@ -3196,6 +3293,8 @@ void refresh_account() {
   }
   set_text(ac_msg, cloud::message());
   show(ac_signout, state == cloud::Acct::SignedIn);
+  show(ac_backup, state == cloud::Acct::SignedIn);
+  refresh_backup_row();
 }
 
 // Signing in takes two keyboard screens: email, then password.
@@ -3215,31 +3314,43 @@ void build_account() {
   scr_account = new_screen(BG);
   sub_header(scr_account, "xBloom account", back_to_settings);
   const int inner_w = W - 2 * M - 48;
-  lv_obj_t *card = box(scr_account, M, 96, W - 2 * M, 224, 0x1C1C1E, R_SM);
+  lv_obj_t *card = box(scr_account, M, 92, W - 2 * M, 176, 0x1C1C1E, R_SM);
   ac_title = text(card, "", &inter_26b, hex(TEXT));
-  lv_obj_set_pos(ac_title, 24, 22);
+  lv_obj_set_pos(ac_title, 24, 18);
   ac_sub = text(card, "", &inter_20, hex(SUB));
   lv_label_set_long_mode(ac_sub, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(ac_sub, inner_w);
   lv_obj_set_style_text_line_space(ac_sub, 6, 0);
-  lv_obj_set_pos(ac_sub, 24, 68);
+  lv_obj_set_pos(ac_sub, 24, 60);
   ac_msg = text(card, "", &inter_16, hex(0xFF6B6B));  // the account's last problem, if any
   lv_label_set_long_mode(ac_msg, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(ac_msg, inner_w);
-  lv_obj_set_pos(ac_msg, 24, 170);
+  lv_obj_set_pos(ac_msg, 24, 138);
   // One button: Sign in, or Sync now once signed in.
-  ac_primary = pill(scr_account, M, 336, 260, 56, "Sign in", 0xFFFFFF, 0x000000, [](lv_event_t *) {
+  ac_primary = pill(scr_account, M, 280, 240, 52, "Sign in", 0xFFFFFF, 0x000000, [](lv_event_t *) {
     if (cloud::state() == cloud::Acct::SignedIn) cloud::sync_now();
     else start_sign_in();
   });
   ac_primary_lbl = lv_obj_get_child(ac_primary, 0);
-  ac_signout = pill(scr_account, M + 260 + G, 336, 200, 56, "Sign out", 0x2C2C2E, 0xFF6B6B, [](lv_event_t *) {
+  ac_signout = pill(scr_account, M + 240 + G, 280, 180, 52, "Sign out", 0x2C2C2E, 0xFF6B6B, [](lv_event_t *) {
     confirm("Sign out?", "Your account's recipes will be removed from the panel. Recipes made on the panel stay.",
             "Sign out", [] { cloud::sign_out(); });
   });
-  lv_obj_set_pos(text(scr_account, "The panel saves your password so it can sign in again by itself.", &inter_16,
+  // Settings backup, kept in the account as the recipe "xBloom Panel settings".
+  const int bw = 150;
+  ac_backup = box(scr_account, M, 346, W - 2 * M, 76, 0x1C1C1E, R_SM);
+  lv_obj_set_pos(text(ac_backup, "Settings backup", &inter_20b, hex(TEXT)), 24, 12);
+  ac_backup_sub = text(ac_backup, "", &inter_16, hex(MUTED));
+  fit_text(ac_backup_sub, W - 2 * M - 2 * bw - 72, 24);
+  lv_obj_set_pos(ac_backup_sub, 24, 42);
+  pill(ac_backup, W - 2 * M - 16 - bw, 14, bw, 48, "Back up", 0xFFFFFF, 0x000000, [](lv_event_t *) { backup_now(); });
+  ac_restore = pill(ac_backup, W - 2 * M - 32 - 2 * bw, 14, bw, 48, "Restore", 0x2C2C2E, TEXT, [](lv_event_t *) {
+    confirm("Restore settings?", "The panel takes the settings saved in your account, then restarts.", "Restore",
+            [] { restore_backup(); });
+  });
+  lv_obj_set_pos(text(scr_account, "The panel saves your password so it can sign in again by itself.", &inter_14,
                       hex(MUTED)),
-                 M, 412);
+                 M + 4, 436);
 }
 
 void open_account(lv_event_t *) {
@@ -3261,10 +3372,14 @@ void drop_account_recipes() {
 void handle_cloud(const cloud::Event &e) {
   char line[160];
   switch (e.type) {
-    case cloud::Ev::Synced:
+    case cloud::Ev::Synced: {
+      const bool had_backup = backup_recipe() != nullptr;
       merge_account(*e.list);
       delete e.list;
+      offer_backup(had_backup);
+      if (lv_screen_active() == scr_account) refresh_account();
       break;
+    }
     case cloud::Ev::SyncFailed:
       if (lv_screen_active() == scr_account) refresh_account();
       refresh_sync_row();
@@ -3275,6 +3390,10 @@ void handle_cloud(const cloud::Event &e) {
         p->dirty = false;
         save_lib();
         build_recipe_list();
+        if (backup::is_backup(*p)) {
+          refresh_backup_row();
+          show_toast("Settings backed up to your xBloom account");
+        }
       }
       break;
     case cloud::Ev::PushFailed:
@@ -3775,6 +3894,18 @@ void sim_show(int which, int recipe) {
     case 37: lv_screen_load(scr_home); open_crash_prompt(); break;
     case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;
     case 40: lv_screen_load(scr_home); open_wifi_qr(nullptr); break;
+    case 41: {  // the account screen with a settings backup
+      PanelRecipe b;
+      backup::Settings st = current_settings();
+      st.saved_at = time(nullptr) - 3600;
+      backup::to_recipe(st, b);
+      strlcpy(b.id, "T9", sizeof b.id);
+      assign_uid(b);
+      lib.push_back(b);
+      rebuild_lists();
+      lv_screen_load(scr_home); set_tab(2); open_account();
+      break;
+    }
     case 39: {  // History with a few brews
       lv_dropdown_close(st_sleep_dd);
       lv_dropdown_close(st_lang_dd);

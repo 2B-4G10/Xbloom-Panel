@@ -61,6 +61,15 @@ if [ "$out" = "$(printf 'ok=1 n=30 first=Recipe 34 ☕ last=Recipe 5 ☕\nagain=
 else
   echo "FAILED    history"; echo "$out"; fail=1
 fi
+# Settings backup: settings -> recipe -> cloud JSON -> recipe -> settings.
+g++ -O1 -w -std=c++17 -I include -I "$JSON" test_native/settings_backup_test.cpp src/settings_backup.cpp src/library.cpp \
+  src/xbloom_protocol.cpp -o "$WORK/backup"
+out=$("$WORK/backup")
+if grep -q "^same: yes" <<<"$out" && grep -q "valid: yes" <<<"$out" && grep -q "^junk: 0  partial: 1" <<<"$out"; then
+  echo "ok        settings backup"
+else
+  echo "FAILED    settings backup"; echo "$out"; fail=1
+fi
 # Emoji: a direct check (no reference build). Needs LVGL's headers (LVGL=folder).
 if [ -n "${LVGL:-}" ]; then
   gcc -O1 -w -c src/emoji_data.c -o "$WORK/emoji_data.o"

@@ -297,6 +297,11 @@ const Step PHASE_EN[] = {
     {Op::Expect, "🍓 Berry Bomb 2 🇸🇦", 3000},
     {Op::Shot, "en_16_saved", 0},
     {Op::TapAny, BACK_SYMBOLS, 1200},
+    // The brew above is in History, with Brew again.
+    {Op::Tap, "History", 1000},
+    {Op::Expect, "Brew again", 3000},
+    {Op::Shot, "en_16b_history", 0},
+    {Op::Tap, "Starter", 800},
 
     {Op::Mark, "settings", 0},
     {Op::Tap, "Settings", 1200},
@@ -314,6 +319,10 @@ const Step PHASE_EN[] = {
     {Op::Expect, "Connected\n192.168.1.50", 20000},
     {Op::Wait, nullptr, 800},
     {Op::Shot, "en_20_wifi_connected", 0},
+    {Op::Tap, "Set up from your phone", 1500},  // the hotspot and its two QR codes
+    {Op::Expect, "Open the setup page", 3000},
+    {Op::Shot, "en_20a_wifi_qr", 0},
+    {Op::TapAny, BACK_SYMBOLS, 1500},
     {Op::TapAny, BACK_SYMBOLS, 1200},
     // Online, the panel finds the latest release on GitHub and asks.
     {Op::Expect, "Always Update Automatically", 90000},
@@ -358,6 +367,13 @@ const Step PHASE_EN[] = {
     {Op::Tap, "xBloom", 1200},
 
     {Op::Mark, "clock", 0},
+    {Op::Tap, "Settings", 1200},
+    {Op::Tap, "Clock options", 1200},
+    {Op::Call, "hijri_switch", 600},   // Hijri date and next prayer under the clock
+    {Op::Call, "prayer_switch", 600},
+    {Op::Shot, "en_25a_clock_options", 0},
+    {Op::TapAny, BACK_SYMBOLS, 1200},
+    {Op::Tap, "xBloom", 1200},
     {Op::Call, "clock_on", 2000},
     {Op::Shot, "en_25_clock", 0},
     {Op::Call, "clock_off", 1000},
@@ -533,6 +549,8 @@ void call(const char *what) {
     if (!net::crash_report_waiting()) pass("crash report", "sent to the backend");
     else fail("crash report", "still waiting");
   } else if (!strcmp(what, "beta_switch")) tap_switch("Beta updates");
+  else if (!strcmp(what, "hijri_switch")) tap_switch("Hijri date");
+  else if (!strcmp(what, "prayer_switch")) tap_switch("Next prayer");
   else if (!strcmp(what, "pour_on_scale")) {  // water landing on the scale, a few grams at a time
     const float grams[] = {0.4f, 1.6f, 4.0f, 7.5f, 11.0f, 15.0f, 19.0f};
     for (int i = 0; i < 7; ++i) send(UiEvType::Weight, 0, grams[i], nullptr, true, 300 * (i + 1));

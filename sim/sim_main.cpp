@@ -62,6 +62,8 @@ int main(int argc, char **argv) {
     ui::sim_show(39, 0); run(800); save("st_history.ppm");
     ui::sim_show(40, 0); run(800); save("st_wifi_qr.ppm");
     ui::sim_show(10, 0); run(800); save("st_wifi.ppm");
+    ui::sim_show(41, 0); run(800); save("st_account.ppm");
+    ui::sim_show(1, 0); run(800); save("st_recipes.ppm");
     return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "emoji")) {
