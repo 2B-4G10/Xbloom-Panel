@@ -209,7 +209,7 @@ bool glyph_dot(char ch, int x, int y) {
 // ---- text as dots ------------------------------------------------------------------
 namespace {
 struct DotText {
-  static const int MAXC = 80, ROWS = 9;  // 7 glyph rows plus a blank row above and below
+  static const int MAXC = 120, ROWS = 9;  // 7 glyph rows plus a blank row above and below
   uint8_t lit[ROWS][MAXC];
   int cols;
   int colon_col = -1;  // the colon's column, for blinking
@@ -245,8 +245,9 @@ float dot_text(Field *f, int col, int row, uint32_t, uint32_t *) {
 // ---- clock ---------------------------------------------------------------------------
 struct ClockScene {
   static const int TIME_PITCH = 22, TIME_DOT = 8, DATE_PITCH = 9, DATE_DOT = 3, GAP = 18;
-  DotText time, date;
-  lv_obj_t *time_field, *date_field;
+  static const int EXTRA_PITCH = 7, EXTRA_DOT = 2, EXTRA_GAP = 8;  // Hijri date and next prayer
+  DotText time, date, extra[2];
+  lv_obj_t *time_field, *date_field, *extra_field[2];
 } clock_scene;
 }  // namespace
 
@@ -264,17 +265,27 @@ lv_obj_t *clock_create(lv_obj_t *parent) {
   c.date.grid = 0.07f;
   c.time_field = field(bg, 0, 0, DotText::MAXC, DotText::ROWS, c.TIME_PITCH, c.TIME_DOT, dot_text, &c.time, false);
   c.date_field = field(bg, 0, 0, DotText::MAXC, DotText::ROWS, c.DATE_PITCH, c.DATE_DOT, dot_text, &c.date, false);
+  for (int i = 0; i < 2; ++i) {
+    c.extra[i].grid = 0.06f;
+    c.extra_field[i] =
+        field(bg, 0, 0, DotText::MAXC, DotText::ROWS, c.EXTRA_PITCH, c.EXTRA_DOT, dot_text, &c.extra[i], false);
+    lv_obj_add_flag(c.extra_field[i], LV_OBJ_FLAG_HIDDEN);
+  }
   return bg;
 }
 
-void clock_set(lv_obj_t *, const char *hm, const char *date, uint32_t color) {
+void clock_set(lv_obj_t *, const char *hm, const char *date, uint32_t color, const char *line3, const char *line4) {
   auto &c = clock_scene;
+  const char *extra[2] = {line3 ? line3 : "", line4 ? line4 : ""};
   // Called several times a second while showing: only redraw on a change.
-  static char shown_hm[16] = "", shown_date[32] = "";
+  static char shown_hm[16] = "", shown_date[32] = "", shown_extra[2][40] = {"", ""};
   static uint32_t shown_color = 0;
-  if (!strcmp(hm, shown_hm) && !strcmp(date, shown_date) && color == shown_color) return;
+  if (!strcmp(hm, shown_hm) && !strcmp(date, shown_date) && !strcmp(extra[0], shown_extra[0]) &&
+      !strcmp(extra[1], shown_extra[1]) && color == shown_color)
+    return;
   strlcpy(shown_hm, hm, sizeof shown_hm);
   strlcpy(shown_date, date, sizeof shown_date);
+  for (int i = 0; i < 2; ++i) strlcpy(shown_extra[i], extra[i], sizeof shown_extra[i]);
   shown_color = color;
 
   const int time_cols = set_dot_text(c.time, hm), date_cols = set_dot_text(c.date, date);
@@ -284,11 +295,33 @@ void clock_set(lv_obj_t *, const char *hm, const char *date, uint32_t color) {
   tf->color = df->color = color;
   const int time_w = time_cols * c.TIME_PITCH, date_w = date_cols * c.DATE_PITCH;
   const int time_h = DotText::ROWS * c.TIME_PITCH, date_h = DotText::ROWS * c.DATE_PITCH;
+  const int extra_h = DotText::ROWS * c.EXTRA_PITCH;
+  int total = time_h + c.GAP + date_h;
+  for (int i = 0; i < 2; ++i)
+    if (extra[i][0]) total += c.EXTRA_GAP + extra_h;
   lv_obj_set_size(c.time_field, time_w, time_h);
   lv_obj_set_size(c.date_field, date_w, date_h);
-  const int top = (SCREEN_H - (time_h + c.GAP + date_h)) / 2;  // the pair centred on screen
-  lv_obj_set_pos(c.time_field, (SCREEN_W - time_w) / 2, top);
-  lv_obj_set_pos(c.date_field, (SCREEN_W - date_w) / 2, top + time_h + c.GAP);
+  int y = (SCREEN_H - total) / 2;  // everything centred on screen
+  lv_obj_set_pos(c.time_field, (SCREEN_W - time_w) / 2, y);
+  y += time_h + c.GAP;
+  lv_obj_set_pos(c.date_field, (SCREEN_W - date_w) / 2, y);
+  y += date_h;
+  for (int i = 0; i < 2; ++i) {
+    lv_obj_t *o = c.extra_field[i];
+    if (!extra[i][0]) {
+      lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+      continue;
+    }
+    const int cols = set_dot_text(c.extra[i], extra[i]);
+    Field *f = field_of(o);
+    f->cols = cols;
+    f->color = color;
+    lv_obj_set_size(o, cols * c.EXTRA_PITCH, extra_h);
+    lv_obj_set_pos(o, (SCREEN_W - cols * c.EXTRA_PITCH) / 2, y + c.EXTRA_GAP);
+    y += c.EXTRA_GAP + extra_h;
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_invalidate(o);
+  }
   lv_obj_invalidate(c.time_field);
   lv_obj_invalidate(c.date_field);
 }

@@ -6,3 +6,4 @@ managed_components/
 dependencies.lock
 .dummy/
 /CMakeLists.txt
+sim/out/

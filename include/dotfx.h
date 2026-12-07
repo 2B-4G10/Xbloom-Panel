@@ -34,7 +34,9 @@ int glyph_w(char ch);
 
 // ---- dot clock ----
 lv_obj_t *clock_create(lv_obj_t *parent);           // full-screen, black
-void clock_set(lv_obj_t *clk, const char *hm, const char *date, uint32_t color);
+// line3 / line4: optional smaller lines under the date (Hijri date, next prayer); nullptr or "" = none.
+void clock_set(lv_obj_t *clk, const char *hm, const char *date, uint32_t color, const char *line3 = nullptr,
+               const char *line4 = nullptr);
 
 // ---- brewing scene: shown for the whole brew ----
 struct BrewView {

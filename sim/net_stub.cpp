@@ -45,8 +45,16 @@ void snooze_update_day() {}
 bool update_snoozed() { return false; }
 bool pref_clock() { return true; }
 void set_pref_clock(bool) {}
-bool pref_night_off() { return false; }
-void set_pref_night_off(bool) {}
+static int night_ = 0, city_ = 0;
+static bool hijri_ = true, prayer_ = true;
+int pref_night_mode() { return night_; }
+void set_pref_night_mode(int m) { night_ = m; }
+bool pref_hijri() { return hijri_; }
+void set_pref_hijri(bool on) { hijri_ = on; }
+bool pref_prayer() { return prayer_; }
+void set_pref_prayer(bool on) { prayer_ = on; }
+int pref_city() { return city_; }
+void set_pref_city(int c) { city_ = c; }
 static int sleep_m = 3, ccolor = 0;
 int pref_sleep_min() { return sleep_m; }
 void set_pref_sleep_min(int m) { sleep_m = m; }

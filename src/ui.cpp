@@ -23,6 +23,7 @@
 #include "dotfx.h"
 #include "emoji.h"
 #include "i18n.h"
+#include "islamic.h"
 #include "panel_net.h"
 #include "panel_storage.h"
 #include "recipes.h"
@@ -829,7 +830,7 @@ void build_recipes_page(lv_obj_t *page) {
 // Settings tab, and the Wi-Fi, text-entry and software-update screens
 // ============================================================================
 lv_obj_t *scr_wifi, *scr_pass, *scr_update;
-lv_obj_t *st_wifi_val, *st_ver_val, *st_machine_val, *sw_clock, *sw_night, *st_sync_val, *st_sync_btn, *st_sleep_dd,
+lv_obj_t *st_wifi_val, *st_ver_val, *st_machine_val, *sw_clock, *st_sync_val, *st_sync_btn, *st_sleep_dd,
     *st_ccolor_dd, *st_bright;
 lv_obj_t *wf_list, *wf_status_title, *wf_status_sub, *wf_forget, *wf_scan_lbl;
 lv_obj_t *pw_title, *pw_ta, *pw_show_lbl;
@@ -844,6 +845,7 @@ void refresh_screen_prefs();
 void refresh_sync_row();
 void open_wifi(lv_event_t * = nullptr);
 void open_update(lv_event_t * = nullptr);
+void open_clock_options(lv_event_t * = nullptr);
 void format_clock(const struct tm &t, char *hm, size_t n);
 
 // Sleep-after choices, in drop-down order (minutes; 0 = never).
@@ -1001,8 +1003,8 @@ void build_settings_page(lv_obj_t *page) {
     net::set_pref_clock(c > 0);
     if (c > 0) net::set_pref_clock_color(c - 1);
   });
-  sw_night = toggle(row(screen, 3, rh, "Off at night (11 PM-6 AM)", nullptr, nullptr), net::pref_night_off(),
-                    [](lv_event_t *e) { net::set_pref_night_off(switched_on(e)); });
+  // At night, Hijri date, prayer times: on their own screen.
+  row(screen, 3, rh, "Clock options", nullptr, open_clock_options);
   refresh_screen_prefs();
 
   lv_obj_t *about = section(page, "ABOUT", M, y1, col_w, 1, rh);
@@ -1468,15 +1470,114 @@ void format_clock(const struct tm &t, char *hm, size_t n) {
   snprintf(hm, n, "%d:%02d", h ? h : 12, t.tm_min);
 }
 
+// The lines under the date: "27 JUMADA II 1448" and the next prayer, "ASR 2:45".
+void clock_extras(const struct tm &t, char *hijri, size_t hn, char *prayer, size_t pn) {
+  hijri[0] = prayer[0] = 0;
+  const int y = t.tm_year + 1900, m = t.tm_mon + 1, d = t.tm_mday;
+  int hy, hm, hd;
+  if (net::pref_hijri() && islamic::hijri(y, m, d, hy, hm, hd))
+    snprintf(hijri, hn, "%d %s %d", hd, islamic::hijri_month(hm), hy);
+  if (net::pref_prayer()) {
+    int at;
+    bool tomorrow;
+    const int p = islamic::next_prayer(y, m, d, t.tm_hour * 60 + t.tm_min, islamic::city(net::pref_city()), at, tomorrow);
+    const int h = (at / 60) % 12;
+    snprintf(prayer, pn, "%s %d:%02d", islamic::prayer_name(p), h ? h : 12, at % 60);
+  }
+}
+
 void refresh_clock() {
   struct tm t;
   if (!net::local_time(&t)) return;
-  char hm[16], day[8], month[8], date[32];
+  char hm[16], day[8], month[8], date[32], hijri[40], prayer[24];
   format_clock(t, hm, sizeof hm);
   strftime(day, sizeof day, "%a", &t);
   strftime(month, sizeof month, "%b", &t);
   snprintf(date, sizeof date, "%s %d %s", day, t.tm_mday, month);  // MON 2 NOV
-  dotfx::clock_set(clock_layer, hm, date, clock_color_pref());
+  clock_extras(t, hijri, sizeof hijri, prayer, sizeof prayer);
+  dotfx::clock_set(clock_layer, hm, date, clock_color_pref(), hijri, prayer);
+}
+
+// ---- Clock options: at night, Hijri date, prayer times -------------------------------
+lv_obj_t *scr_clockopt, *co_night_dd, *co_city_dd, *co_today_title, *co_today[islamic::N_TIMES][2];
+
+void refresh_clock_options() {
+  struct tm t;
+  const islamic::City &c = islamic::city(net::pref_city());
+  if (!net::local_time(&t)) {
+    set_text(co_today_title, "Today: waiting for the time (Wi-Fi)");
+    for (auto &l : co_today) set_text(l[1], "--");
+    return;
+  }
+  const int y = t.tm_year + 1900, m = t.tm_mon + 1, d = t.tm_mday;
+  int hy = 0, hm = 0, hd = 0;
+  const bool have_hijri = islamic::hijri(y, m, d, hy, hm, hd);
+  char line[96], num[16];
+  if (have_hijri)
+    snprintf(line, sizeof line, "%d %s %d", hd, i18n::rtl() ? islamic::hijri_month_ar(hm) : islamic::hijri_month(hm), hy);
+  else
+    strlcpy(line, "", sizeof line);
+  set_text(co_today_title, line);
+  const islamic::Times times = islamic::prayer_times(y, m, d, c.lat, c.lon, 3, have_hijri && hm == 9);
+  for (int i = 0; i < islamic::N_TIMES; ++i) {
+    struct tm at = {};
+    at.tm_hour = times.min[i] / 60;
+    at.tm_min = times.min[i] % 60;
+    format_clock(at, num, sizeof num);
+    snprintf(line, sizeof line, "%s %s", num, at.tm_hour < 12 ? tr("AM") : tr("PM"));
+    set_text(co_today[i][1], line);
+  }
+}
+
+void build_clock_options() {
+  scr_clockopt = new_screen(BG);
+  sub_header(scr_clockopt, "Clock", back_to_settings);
+  const int rh = 52, col_w = (W - 2 * M - G) / 2, x2 = M + col_w + G, y0 = 96;
+
+  lv_obj_t *night = section(scr_clockopt, "AT NIGHT (11 PM-6 AM)", M, y0, col_w, 1, rh);
+  co_night_dd = dropdown(row(night, 0, rh, "Idle clock", nullptr, nullptr), "As by day\nDim clock\nScreen off",
+                         [](lv_event_t *e) { net::set_pref_night_mode(chosen(e) % 3); });
+  lv_obj_set_width(co_night_dd, 170);
+  lv_dropdown_set_selected(co_night_dd, (uint32_t)LV_CLAMP(0, net::pref_night_mode(), 2));
+
+  const int y1 = y0 + 24 + rh + G;
+  lv_obj_t *under = section(scr_clockopt, "UNDER THE CLOCK", M, y1, col_w, 3, rh);
+  toggle(row(under, 0, rh, "Hijri date", nullptr, nullptr), net::pref_hijri(),
+         [](lv_event_t *e) { net::set_pref_hijri(switched_on(e)); });
+  toggle(row(under, 1, rh, "Next prayer", nullptr, nullptr), net::pref_prayer(),
+         [](lv_event_t *e) { net::set_pref_prayer(switched_on(e)); });
+  // Cities: names in the interface language, built once.
+  static std::string cities;
+  for (int i = 0; i < islamic::city_count(); ++i) {
+    if (i) cities += "\n";
+    cities += i18n::rtl() ? islamic::city(i).ar : islamic::city(i).en;
+  }
+  co_city_dd = dropdown(row(under, 2, rh, "City", nullptr, nullptr), cities.c_str(), [](lv_event_t *e) {
+    net::set_pref_city(chosen(e));
+    refresh_clock_options();
+  });
+  lv_obj_set_width(co_city_dd, 200);
+  lv_dropdown_set_selected(co_city_dd, (uint32_t)LV_CLAMP(0, net::pref_city(), islamic::city_count() - 1));
+
+  // Today's Hijri date and prayer times for the chosen city.
+  lv_obj_t *today = section(scr_clockopt, "TODAY", x2, y0, col_w, 7, 40);
+  co_today_title = text(today, "", &inter_20b, hex(TEXT));
+  lv_obj_align(co_today_title, LV_ALIGN_TOP_MID, 0, 10);
+  static const char *const NAMES[islamic::N_TIMES] = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
+  for (int i = 0; i < islamic::N_TIMES; ++i) {
+    lv_obj_t *r = group(today, 0, 40 + i * 40, col_w, 40);
+    co_today[i][0] = text(r, NAMES[i], &inter_20, hex(i == islamic::SUNRISE ? MUTED : TEXT));
+    lv_obj_align(co_today[i][0], LV_ALIGN_LEFT_MID, 16, 0);
+    co_today[i][1] = text(r, "", &inter_20, hex(SUB));
+    lv_obj_align(co_today[i][1], LV_ALIGN_RIGHT_MID, -16, 0);
+  }
+  lv_obj_t *note = text(scr_clockopt, "Umm al-Qura calendar and prayer times", &inter_14, hex(MUTED));
+  lv_obj_set_pos(note, x2 + 4, y0 + 24 + 7 * 40 + 8);
+}
+
+void open_clock_options(lv_event_t *) {
+  refresh_clock_options();
+  load(scr_clockopt, Anim::PushLeft);
 }
 
 // ---- everything that follows Wi-Fi: status bar, Settings, Wi-Fi and update screens ----
@@ -3333,6 +3434,7 @@ void begin() {
   build_whats_new();
   build_crash_prompt();
   build_clock();
+  build_clock_options();
   build_toast();
   set_dim(100);  // the Brightness setting
   lv_screen_load(scr_home);
@@ -3473,7 +3575,8 @@ void sim_show(int which, int recipe) {
     case 34: te_submit(nullptr); break;
     case 35: lv_screen_load(scr_home); open_update_prompt(); break;
     case 36: lv_screen_load(scr_home); open_whats_new(); break;
-    case 37: lv_screen_load(scr_home); open_crash_prompt(); break;  // after a crash  // "What's new" after an update  // the "Update available" pop-up
+    case 37: lv_screen_load(scr_home); open_crash_prompt(); break;
+    case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;  // after a crash  // "What's new" after an update  // the "Update available" pop-up
   }
 }
 #endif

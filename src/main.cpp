@@ -138,10 +138,11 @@ void start_board() {
 
 // ---- screen sleep -----------------------------------------------------------------
 // Idle: dim after a minute (30 s when "Sleep after" is 1 min), then after the chosen
-// time a dim clock, or dark (clock off, time unknown, or night with "Off at night").
+// time a dim clock, or dark (clock off, time unknown, or night with "At night: Screen off"); at night
+// the clock can be dimmed further ("At night: Dim clock").
 // Never while the machine is working. A touch, a cup on the scale or machine
 // activity wakes it; the touch that wakes it does nothing else.
-enum class Screen { On, Dim, Clock, Off };
+enum class Screen { On, Dim, Clock, NightClock, Off };
 Screen screen = Screen::On;
 bool ignore_touch = false;
 
@@ -153,6 +154,7 @@ uint8_t picture_level(Screen s) {  // % of the Brightness setting
   switch (s) {
     case Screen::Dim: return 50;
     case Screen::Clock: return 30;
+    case Screen::NightClock: return 8;  // "At night: Dim clock": just enough to read in a dark room
     default: return 100;
   }
 }
@@ -166,14 +168,14 @@ uint32_t sleep_after_ms() {
 void set_screen(Screen s) {
   if (s == screen) return;
   screen = s;
-  ui::show_clock(s == Screen::Clock);
+  ui::show_clock(s == Screen::Clock || s == Screen::NightClock);
   ui::set_dim(picture_level(s));
   uint8_t level = backlight_level(s);
   // Through LovyanGFX's I2C driver, which the touch polling also uses, so they never collide.
 #ifndef XB_EMULATOR
   lgfx::i2c::transactionWrite(I2C_NUM_0, BOARD_MCU, &level, 1, 400000);
 #endif
-  static const char *const NAMES[] = {"on", "dim", "clock", "off"};
+  static const char *const NAMES[] = {"on", "dim", "clock", "night clock", "off"};
   Serial.printf("[screen] %s\n", NAMES[(int)s]);
 }
 
@@ -216,8 +218,9 @@ void manage_screen() {
   struct tm now;
   const bool know_time = net::local_time(&now);
   const bool night = know_time && (now.tm_hour >= 23 || now.tm_hour < 6);
-  const bool show_clock = net::pref_clock() && know_time && !(night && net::pref_night_off());
-  set_screen(show_clock ? Screen::Clock : Screen::Off);
+  const int night_mode = night ? net::pref_night_mode() : 0;  // 0 as by day, 1 dim, 2 off
+  const bool show_clock = net::pref_clock() && know_time && night_mode != 2;
+  set_screen(!show_clock ? Screen::Off : night_mode == 1 ? Screen::NightClock : Screen::Clock);
 }
 
 // ---- safe updates -------------------------------------------------------------------

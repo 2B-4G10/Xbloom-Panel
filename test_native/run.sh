@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Behaviour check for the plain C++ modules (protocol, recipe library, cloud crypto, emoji).
+# Behaviour check for the plain C++ modules (protocol, recipe library, cloud crypto, emoji, Hijri/prayers).
 # Builds each golden test twice, against a reference commit and against the working
 # tree, and compares the output. Any difference means behaviour changed.
 #
@@ -43,6 +43,15 @@ if [ -n "${MBEDTLS_INC:-}" ] && [ -n "${MBEDTLS_LIB:-}" ]; then
   LIBS=$MBEDTLS_LIB run crypto test_native/crypto_golden.cpp src/cloud_crypto.cpp
 else
   echo "skipped   crypto (set MBEDTLS_INC and MBEDTLS_LIB)"
+fi
+# Hijri date and prayer times: a direct check against known days (no reference build).
+g++ -O1 -w -std=c++17 -I include test_native/islamic_test.cpp src/islamic.cpp -o "$WORK/islamic"
+out=$("$WORK/islamic")
+if grep -q "^2026-12-07  27 JUMADA II 1448" <<<"$out" && grep -q "^2025-03-01  1 RAMADAN 1446" <<<"$out" \
+   && grep -q "Riyadh   FAJR 5:01 SUNRISE 6:25 DHUHR 11:45 ASR 14:45 MAGHRIB 17:05 ISHA 18:35" <<<"$out"; then
+  echo "ok        islamic ($(wc -l <<<"$out") lines)"
+else
+  echo "FAILED    islamic"; echo "$out" | head -20; fail=1
 fi
 # Emoji: a direct check (no reference build). Needs LVGL's headers (LVGL=folder).
 if [ -n "${LVGL:-}" ]; then

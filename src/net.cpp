@@ -49,7 +49,8 @@ volatile bool web_up = false, mdns_up = false, ntp_up = false;
 
 // ---- saved settings -------------------------------------------------------------
 struct {
-  bool clock = true, night_off = false;
+  bool clock = true, hijri = false, prayer = false;
+  int night_mode = 0, city = 0;
   int sleep_min = 3, clock_color = 0, lang = 0, upd_mode = 0, brightness = 100, crash_mode = 0;
   bool beta = false;
   uint32_t snooze_until = 0;      // epoch seconds ("Remind me tomorrow")
@@ -653,7 +654,11 @@ void begin() {
   lock_handle = xSemaphoreCreateMutex();
   settings.begin("panel", false);
   prefs.clock = settings.getBool("clock", true);
-  prefs.night_off = settings.getBool("night", false);
+  // "night" (screen off at night, on or off) came before the three-way "nightmode".
+  prefs.night_mode = settings.getInt("nightmode", settings.getBool("night", false) ? 2 : 0);
+  prefs.hijri = settings.getBool("hijri", false);
+  prefs.prayer = settings.getBool("prayer", false);
+  prefs.city = settings.getInt("city", 0);
   prefs.sleep_min = settings.getInt("sleep", 3);
   prefs.clock_color = settings.getInt("ccolor", 0);
   prefs.lang = settings.getInt("lang", 0);
@@ -756,8 +761,14 @@ void install_online() {
 
 bool pref_clock() { return prefs.clock; }
 void set_pref_clock(bool on) { prefs.clock = on; settings.putBool("clock", on); }
-bool pref_night_off() { return prefs.night_off; }
-void set_pref_night_off(bool on) { prefs.night_off = on; settings.putBool("night", on); }
+int pref_night_mode() { return prefs.night_mode; }
+void set_pref_night_mode(int m) { prefs.night_mode = m; settings.putInt("nightmode", m); }
+bool pref_hijri() { return prefs.hijri; }
+void set_pref_hijri(bool on) { prefs.hijri = on; settings.putBool("hijri", on); }
+bool pref_prayer() { return prefs.prayer; }
+void set_pref_prayer(bool on) { prefs.prayer = on; settings.putBool("prayer", on); }
+int pref_city() { return prefs.city; }
+void set_pref_city(int c) { prefs.city = c; settings.putInt("city", c); }
 int pref_sleep_min() { return prefs.sleep_min; }
 void set_pref_sleep_min(int m) { prefs.sleep_min = m; settings.putInt("sleep", m); }
 int pref_clock_color() { return prefs.clock_color; }

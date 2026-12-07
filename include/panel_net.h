@@ -73,8 +73,15 @@ bool update_snoozed();
 // Saved panel settings
 bool pref_clock();                    // show a clock instead of a black screen
 void set_pref_clock(bool on);
-bool pref_night_off();                // screen fully off 11 PM - 6 AM
-void set_pref_night_off(bool on);
+// The clock at night (11 PM - 6 AM): 0 as by day, 1 dimmed, 2 screen off.
+int pref_night_mode();
+void set_pref_night_mode(int m);
+bool pref_hijri();                    // Hijri date under the clock
+void set_pref_hijri(bool on);
+bool pref_prayer();                   // the next prayer under the clock
+void set_pref_prayer(bool on);
+int pref_city();                     // islamic::city() index for prayer times
+void set_pref_city(int c);
 int pref_sleep_min();                // screen off (or clock) after this many idle minutes; 0 = never
 void set_pref_sleep_min(int m);
 int pref_clock_color();              // 0 white, 1 blue, 2 brown
