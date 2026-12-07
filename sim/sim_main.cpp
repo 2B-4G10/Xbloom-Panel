@@ -59,6 +59,7 @@ int main(int argc, char **argv) {
     ui::sim_show(13, 0); run(400); save("st_clock.ppm");
     ui::sim_show(14, 0); run(200);
     ui::sim_show(38, 0); run(800); save("st_clock_options.ppm");
+    ui::sim_show(39, 0); run(800); save("st_history.ppm");
     return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "emoji")) {

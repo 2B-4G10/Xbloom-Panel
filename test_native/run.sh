@@ -53,6 +53,14 @@ if grep -q "^2026-12-07  27 JUMADA II 1448" <<<"$out" && grep -q "^2025-03-01  1
 else
   echo "FAILED    islamic"; echo "$out" | head -20; fail=1
 fi
+# Brew history: save/load round trip.
+g++ -O1 -w -std=c++17 -I include -I "$JSON" test_native/history_test.cpp src/history.cpp -o "$WORK/history"
+out=$("$WORK/history")
+if [ "$out" = "$(printf 'ok=1 n=30 first=Recipe 34 ☕ last=Recipe 5 ☕\nagain=same\nbad=0')" ]; then
+  echo "ok        history"
+else
+  echo "FAILED    history"; echo "$out"; fail=1
+fi
 # Emoji: a direct check (no reference build). Needs LVGL's headers (LVGL=folder).
 if [ -n "${LVGL:-}" ]; then
   gcc -O1 -w -c src/emoji_data.c -o "$WORK/emoji_data.o"

@@ -22,6 +22,7 @@
 #include "cloud.h"
 #include "dotfx.h"
 #include "emoji.h"
+#include "history.h"
 #include "i18n.h"
 #include "islamic.h"
 #include "panel_net.h"
@@ -75,8 +76,9 @@ lv_obj_t *scr_home, *scr_detail, *scr_grinder, *scr_brewer, *scr_scale;
 lv_obj_t *page_home, *page_recipes, *page_settings, *tab_lbl[4];
 lv_obj_t *scr_store, *sb_bar;
 lv_obj_t *home_name, *home_chev, *home_status, *home_spin, *home_dot, *fav_row;
-lv_obj_t *seg_pill, *seg_lbl[3], *rec_list;
-int seg = 0;  // Recipes tab: 0 Created, 1 Shared, 2 Starter
+lv_obj_t *seg_pill, *seg_lbl[4], *rec_list;
+int seg = 0;  // Recipes tab: 0 Created, 1 Shared, 2 Starter, 3 History
+std::vector<history::Brew> brews;  // brew history, newest first
 lv_obj_t *sb_bt, *sb_wifi, *sb_clock;
 lv_obj_t *d_stats[3][2], *d_stat_unit[3], *d_start, *d_start_icon, *d_start_lbl, *d_stop, *modal;
 struct Col {  // one pour's bar on the recipe screen
@@ -757,9 +759,89 @@ void build_home_page(lv_obj_t *page) {
 // Recipes tab: Created / Shared / Starter, then the list
 // ============================================================================
 const int ROW_H = 88, TILE = 72;
+void on_start(lv_event_t *);
+void format_clock(const struct tm &t, char *hm, size_t n);
+
+// ---- History: the last brews, each with Brew again -------------------------------
+// The recipe a brew used: by account id, then by panel id, then by name.
+PanelRecipe *brew_recipe(const history::Brew &b) {
+  if (b.id[0])
+    for (PanelRecipe &p : lib)
+      if (!strcmp(p.id, b.id)) return &p;
+  if (PanelRecipe *p = find(b.uid))
+    if (!strcmp(p->r.name, b.name)) return p;
+  for (PanelRecipe &p : lib)
+    if (!strcmp(p.r.name, b.name)) return &p;
+  return nullptr;
+}
+
+// "Today 9:25 AM", "Yesterday 7:02 AM", "Mon 2 Nov 8:40 AM"
+void brew_when(const history::Brew &b, char *out, size_t n) {
+  struct tm now, at;
+  if (!b.at || !net::local_time(&now)) return (void)strlcpy(out, "", n);
+  const time_t t = (time_t)b.at;
+  localtime_r(&t, &at);
+  char hm[12];
+  format_clock(at, hm, sizeof hm);
+  const char *ampm = at.tm_hour < 12 ? tr("AM") : tr("PM");
+  const long ago = (long)((time(nullptr) + 3 * 3600) / 86400) - (long)((t + 3 * 3600) / 86400);  // days, Riyadh time
+  if (ago == 0) snprintf(out, n, tr("Today %s %s"), hm, ampm);
+  else if (ago == 1) snprintf(out, n, tr("Yesterday %s %s"), hm, ampm);
+  else if (i18n::rtl()) {
+    snprintf(out, n, "%d/%d %s %s", at.tm_mday, at.tm_mon + 1, hm, ampm);
+  } else {
+    char day[8], month[8];
+    strftime(day, sizeof day, "%a", &at);
+    strftime(month, sizeof month, "%b", &at);
+    snprintf(out, n, "%s %d %s %s %s", day, at.tm_mday, month, hm, ampm);
+  }
+}
+
+void brew_again(lv_event_t *e) {
+  const size_t i = (size_t)(uintptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_current_target(e));
+  if (i >= brews.size()) return;
+  const history::Brew &b = brews[i];
+  PanelRecipe *p = brew_recipe(b);
+  if (!p) return show_toast("That recipe is no longer on the panel");
+  open_recipe(p->uid, Anim::PushLeft);
+  if (link == LinkState::Connected && flow == Flow::Idle) on_start(nullptr);  // loads it, then asks for the cup
+}
+
+void build_history_list() {
+  const int bw = 150, name_w = W - 2 * M - TILE - 40 - bw;
+  int y = 0;
+  for (size_t i = 0; i < brews.size(); ++i) {
+    const history::Brew &b = brews[i];
+    PanelRecipe *p = brew_recipe(b);
+    lv_obj_t *row = group(rec_list, 0, y, W - 2 * M, ROW_H);
+    if (p) {
+      lv_obj_set_user_data(row, (void *)(uintptr_t)p->uid);
+      on_click(row, on_recipe_tile);
+      pressable(row);
+      recipe_tile(row, 0, (ROW_H - TILE) / 2, TILE, TILE, *p, false);
+    } else {
+      box(row, 0, (ROW_H - TILE) / 2, TILE, TILE, b.color ? b.color : 0x3A3A3C, R_SM);
+    }
+    lv_obj_t *name = text(row, b.name, &inter_20b, hex(p ? TEXT : MUTED));
+    lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(name, name_w);
+    lv_obj_set_pos(name, TILE + 20, 18);
+    char when[40], took[16], line[96];
+    brew_when(b, when, sizeof when);
+    fmt_time(took, sizeof took, b.ms);
+    snprintf(line, sizeof line, tr("%s%s%.0f g  |  %.0f ml  |  %s"), when, when[0] ? "  |  " : "", b.grams, b.ml, took);
+    lv_obj_set_pos(text(row, line, &inter_16, hex(MUTED)), TILE + 20, 48);
+    lv_obj_t *again = pill(row, W - 2 * M - bw, (ROW_H - 44) / 2, bw, 44, "Brew again", p ? 0xFFFFFF : 0x2C2C2E,
+                           p ? 0x000000 : MUTED, brew_again);
+    lv_obj_set_user_data(again, (void *)(uintptr_t)i);
+    y += ROW_H + 8;
+  }
+  if (brews.empty()) lv_obj_set_pos(text(rec_list, "Brews you finish on the panel appear here.", &inter_20, hex(MUTED)), 4, 16);
+}
 
 void build_recipe_list() {
   lv_obj_clean(rec_list);
+  if (seg == 3) return build_history_list();
   const int name_w = W - 2 * M - TILE - 80, line_h16 = lv_font_get_line_height(&inter_16);
   int y = 0;
   for (const PanelRecipe &p : lib) {
@@ -798,8 +880,8 @@ void build_recipe_list() {
 
 void set_seg(int s) {
   seg = s;
-  set_x_dir(seg_pill, 4 + s * ((W - 2 * M - 8) / 3));
-  for (int i = 0; i < 3; ++i) set_text_color(seg_lbl[i], hex(i == s ? 0x000000 : MUTED), 0);
+  set_x_dir(seg_pill, 4 + s * ((W - 2 * M - 8) / 4));
+  for (int i = 0; i < 4; ++i) set_text_color(seg_lbl[i], hex(i == s ? 0x000000 : MUTED), 0);
   build_recipe_list();
 }
 
@@ -808,12 +890,12 @@ void build_recipes_page(lv_obj_t *page) {
   pill(page, W - M - 120, SB + 4, 120, 44, "+  New", 0x2C2C2E, TEXT, [](lv_event_t *) { open_editor(0); });
 
   // Segmented control: a white pill slides under the chosen segment.
-  const int seg_y = 94, seg_h = 48, third = (W - 2 * M - 8) / 3;
+  const int seg_y = 94, seg_h = 48, quarter = (W - 2 * M - 8) / 4;
   lv_obj_t *segments = box(page, M, seg_y, W - 2 * M, seg_h, SEG_BG, seg_h / 2);
-  seg_pill = box(segments, 4, 4, third, seg_h - 8, 0xFFFFFF, (seg_h - 8) / 2);
-  static const char *const NAMES[3] = {"Created", "Shared", "Starter"};
-  for (int i = 0; i < 3; ++i) {
-    lv_obj_t *hit = group(segments, 4 + i * third, 0, third, seg_h);
+  seg_pill = box(segments, 4, 4, quarter, seg_h - 8, 0xFFFFFF, (seg_h - 8) / 2);
+  static const char *const NAMES[4] = {"Created", "Shared", "Starter", "History"};
+  for (int i = 0; i < 4; ++i) {
+    lv_obj_t *hit = group(segments, 4 + i * quarter, 0, quarter, seg_h);
     seg_lbl[i] = text(hit, NAMES[i], &inter_20b, hex(MUTED));
     lv_obj_center(seg_lbl[i]);
     on_click(hit, [](lv_event_t *e) { set_seg((int)(intptr_t)lv_event_get_user_data(e)); }, (void *)(intptr_t)i);
@@ -2559,6 +2641,27 @@ void load_lib() {
   for (PanelRecipe &p : lib) assign_uid(p);
 }
 
+const char *const HISTORY_FILE = "/history.json";
+void load_history() {
+  std::string file;
+  if (storage::read(HISTORY_FILE, file)) history::from_json(file.data(), file.size(), brews);
+}
+// A finished brew goes to the top of History.
+void record_brew(const PanelRecipe &p, float grams, float ml, uint32_t ms) {
+  history::Brew b;
+  b.at = net::time_valid() ? (int64_t)time(nullptr) : 0;
+  b.uid = p.uid;
+  strlcpy(b.id, p.id, sizeof b.id);
+  strlcpy(b.name, p.r.name, sizeof b.name);
+  b.color = p.color;
+  b.grams = grams;
+  b.ml = ml;
+  b.ms = ms;
+  history::add(brews, b);
+  if (!storage::write(HISTORY_FILE, history::to_json(brews))) Serial.println("[history] save failed");
+  if (seg == 3) build_recipe_list();
+}
+
 void rebuild_lists() {
   build_favorites();
   build_recipe_list();
@@ -3279,7 +3382,9 @@ void handle(const UiEvent &e) {
     case UiEvType::BrewDone: {
       const PanelRecipe *p = find(active);
       const float ml = water_ml > 0 ? water_ml : p ? p->r.total_water() : 0;
-      dotfx::finish_play(p ? p->r.name : "Your coffee", weight_g, ml, brew_start_ms ? millis() - brew_start_ms : 0);
+      const uint32_t took = brew_start_ms ? millis() - brew_start_ms : 0;
+      dotfx::finish_play(p ? p->r.name : "Your coffee", weight_g, ml, took);
+      if (p) record_brew(*p, weight_g, ml, took);
       wake_req = true;
       brew_ended();
       break;
@@ -3417,6 +3522,7 @@ void begin() {
   }
   storage::begin();
   load_lib();
+  load_history();
   build_home_screen();
   build_grinder();
   build_brewer();
@@ -3576,7 +3682,24 @@ void sim_show(int which, int recipe) {
     case 35: lv_screen_load(scr_home); open_update_prompt(); break;
     case 36: lv_screen_load(scr_home); open_whats_new(); break;
     case 37: lv_screen_load(scr_home); open_crash_prompt(); break;
-    case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;  // after a crash  // "What's new" after an update  // the "Update available" pop-up
+    case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;
+    case 39: {  // History with a few brews
+      lv_dropdown_close(st_sleep_dd);
+      lv_dropdown_close(st_lang_dd);
+      const time_t now = time(nullptr);
+      record_brew(lib[recipe], 141.3f, 220, 181000);
+      brews[0].at = now - 26 * 3600;
+      record_brew(lib[recipe + 1], 152.0f, 240, 195000);
+      brews[0].at = now - 3 * 3600;
+      history::Brew gone = brews[0];
+      strlcpy(gone.name, "Old Ethiopia recipe", sizeof gone.name);
+      gone.id[0] = 0;
+      gone.uid = 0;
+      gone.at = now - 5 * 86400;
+      brews.push_back(gone);
+      lv_screen_load(scr_home); set_tab(1); set_seg(3);
+      break;
+    }  // after a crash  // "What's new" after an update  // the "Update available" pop-up
   }
 }
 #endif
