@@ -188,6 +188,8 @@ const Glyph GLYPHS[] = {
 };
 }  // namespace
 
+bool glyph_dot_ar_digit(char ch, int x, int y);  // below
+
 int glyph_w(char ch) {
   switch (ch) {
     case ':': return 1;
@@ -200,6 +202,7 @@ int glyph_w(char ch) {
 bool glyph_dot(char ch, int x, int y) {
   if (y < 0 || y > 6 || x < 0 || x >= glyph_w(ch)) return false;
   if (ch == ':') return y == 2 || y == 4;
+  if (ch >= 0x10 && ch <= 0x19) return glyph_dot_ar_digit(ch, x, y);
   if (ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
   for (const Glyph &g : GLYPHS)
     if (g.c == ch) return g.rows[y] & (0x10 >> x);
@@ -242,14 +245,101 @@ float dot_text(Field *f, int col, int row, uint32_t, uint32_t *) {
   return 1.0f;
 }
 
+// ---- Arabic text as dots ---------------------------------------------------------------
+// The 5x7 font has Latin letters only. Arabic needs joined, right-to-left letters, so
+// LVGL draws the text once (shaped, with a normal font) into an off-screen picture, and
+// the picture is read back as dots: one dot per `cell` x `cell` square of it.
+struct DotBitmap {
+  uint8_t *lit = nullptr;
+  int cols = 0, rows = 0;
+  float grid = 0.06f;
+};
+
+float dot_bitmap(Field *f, int col, int row, uint32_t, uint32_t *) {
+  const DotBitmap *b = (const DotBitmap *)f->ctx;
+  if (!b->lit || col >= b->cols || row >= b->rows) return 0;
+  return b->lit[row * b->cols + col] ? 1.0f : b->grid;
+}
+
+bool has_non_ascii(const char *s) {
+  for (; *s; ++s)
+    if ((uint8_t)*s >= 0x80) return true;
+  return false;
+}
+
+bool set_dot_bitmap(DotBitmap &b, const char *text, const lv_font_t *font, int cell) {
+  lv_obj_t *l = lv_label_create(lv_layer_top());
+  lv_obj_add_flag(l, LV_OBJ_FLAG_USER_2);  // drawn as is in Arabic (see ui.cpp)
+  lv_obj_set_style_base_dir(l, LV_BASE_DIR_RTL, 0);
+  lv_obj_set_style_text_font(l, font, 0);
+  lv_obj_set_style_text_color(l, lv_color_white(), 0);
+  set_label(l, text);  // Arabic digits too, when chosen
+  lv_obj_update_layout(l);
+  lv_draw_buf_t *img = lv_snapshot_take(l, LV_COLOR_FORMAT_ARGB8888);
+  lv_obj_delete(l);
+  if (!img) return false;
+  const int w = img->header.w, h = img->header.h, stride = img->header.stride;
+  const int cw = (w + cell - 1) / cell, ch = (h + cell - 1) / cell;
+  // Which cell rows hold ink: the label's line height leaves empty space above and below.
+  uint8_t *cells = (uint8_t *)lv_malloc_zeroed(cw * ch);
+  int top = ch, bottom = -1;
+  if (cells) {
+    for (int cy = 0; cy < ch; ++cy)
+      for (int cx = 0; cx < cw; ++cx) {
+        uint32_t sum = 0, n = 0;
+        for (int y = cy * cell; y < (cy + 1) * cell && y < h; ++y)
+          for (int x = cx * cell; x < (cx + 1) * cell && x < w; ++x, ++n) sum += img->data[y * stride + x * 4 + 3];
+        if (n && sum >= n * 255 * 2 / 5) {  // 40% covered
+          cells[cy * cw + cx] = 1;
+          if (cy < top) top = cy;
+          if (cy > bottom) bottom = cy;
+        }
+      }
+  }
+  lv_draw_buf_destroy(img);
+  if (!cells) return false;
+  if (bottom < top) top = bottom = 0;
+  lv_free(b.lit);
+  b.cols = cw + 2;                 // one blank column at each side
+  b.rows = bottom - top + 1 + 2;   // and one blank row above and below
+  b.lit = (uint8_t *)lv_malloc_zeroed(b.cols * b.rows);
+  if (b.lit)
+    for (int cy = top; cy <= bottom; ++cy)
+      for (int cx = 0; cx < cw; ++cx) b.lit[(cy - top + 1) * b.cols + cx + 1] = cells[cy * cw + cx];
+  lv_free(cells);
+  return b.lit != nullptr;
+}
+
+// Eastern Arabic digits in the 5x7 font, for the time when Arabic digits are chosen.
+// Stored under the control codes 0x10-0x19.
+const uint8_t AR_DIGITS[10][7] = {
+    {0x00, 0x00, 0x04, 0x0A, 0x04, 0x00, 0x00},  // ٠
+    {0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04},  // ١
+    {0x0B, 0x0C, 0x08, 0x08, 0x08, 0x08, 0x08},  // ٢
+    {0x15, 0x1E, 0x10, 0x10, 0x10, 0x10, 0x10},  // ٣
+    {0x07, 0x08, 0x06, 0x08, 0x08, 0x08, 0x07},  // ٤
+    {0x00, 0x04, 0x0A, 0x11, 0x11, 0x11, 0x0E},  // ٥
+    {0x1E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02},  // ٦
+    {0x11, 0x11, 0x0A, 0x0A, 0x0A, 0x04, 0x04},  // ٧
+    {0x04, 0x04, 0x0A, 0x0A, 0x0A, 0x11, 0x11},  // ٨
+    {0x0C, 0x12, 0x12, 0x0E, 0x02, 0x02, 0x02},  // ٩
+};
+
 // ---- clock ---------------------------------------------------------------------------
 struct ClockScene {
   static const int TIME_PITCH = 22, TIME_DOT = 8, DATE_PITCH = 9, DATE_DOT = 3, GAP = 18;
   static const int EXTRA_PITCH = 7, EXTRA_DOT = 2, EXTRA_GAP = 8;  // Hijri date and next prayer
+  // Arabic lines: picture cells of 2 px drawn as dots 3 px apart (1.5 times the font size)
+  static const int AR_CELL = 2, AR_PITCH = 3, AR_DOT = 1, AR_EXTRA_PITCH = 3, AR_EXTRA_DOT = 1;
   DotText time, date, extra[2];
-  lv_obj_t *time_field, *date_field, *extra_field[2];
+  DotBitmap ar[3];  // date, Hijri date, next prayer
+  lv_obj_t *time_field, *date_field, *extra_field[2], *ar_field[3];
 } clock_scene;
 }  // namespace
+
+bool glyph_dot_ar_digit(char ch, int x, int y) {
+  return ch >= 0x10 && ch <= 0x19 && y >= 0 && y < 7 && x >= 0 && x < 5 && (AR_DIGITS[ch - 0x10][y] & (0x10 >> x));
+}
 
 lv_obj_t *clock_create(lv_obj_t *parent) {
   auto &c = clock_scene;
@@ -271,59 +361,91 @@ lv_obj_t *clock_create(lv_obj_t *parent) {
         field(bg, 0, 0, DotText::MAXC, DotText::ROWS, c.EXTRA_PITCH, c.EXTRA_DOT, dot_text, &c.extra[i], false);
     lv_obj_add_flag(c.extra_field[i], LV_OBJ_FLAG_HIDDEN);
   }
+  for (int i = 0; i < 3; ++i) {
+    const int pitch = i ? c.AR_EXTRA_PITCH : c.AR_PITCH, dot = i ? c.AR_EXTRA_DOT : c.AR_DOT;
+    c.ar[i].grid = i ? 0.06f : 0.07f;
+    c.ar_field[i] = field(bg, 0, 0, 1, 1, pitch, dot, dot_bitmap, &c.ar[i], false);
+    lv_obj_add_flag(c.ar_field[i], LV_OBJ_FLAG_HIDDEN);
+  }
   return bg;
 }
 
 void clock_set(lv_obj_t *, const char *hm, const char *date, uint32_t color, const char *line3, const char *line4) {
   auto &c = clock_scene;
-  const char *extra[2] = {line3 ? line3 : "", line4 ? line4 : ""};
+  const char *lines[3] = {date, line3 ? line3 : "", line4 ? line4 : ""};
   // Called several times a second while showing: only redraw on a change.
-  static char shown_hm[16] = "", shown_date[32] = "", shown_extra[2][40] = {"", ""};
+  static char shown_hm[16] = "", shown[3][64] = {"", "", ""};
   static uint32_t shown_color = 0;
-  if (!strcmp(hm, shown_hm) && !strcmp(date, shown_date) && !strcmp(extra[0], shown_extra[0]) &&
-      !strcmp(extra[1], shown_extra[1]) && color == shown_color)
+  if (!strcmp(hm, shown_hm) && !strcmp(lines[0], shown[0]) && !strcmp(lines[1], shown[1]) &&
+      !strcmp(lines[2], shown[2]) && color == shown_color)
     return;
+  bool changed[3];
+  for (int i = 0; i < 3; ++i) {
+    changed[i] = strcmp(lines[i], shown[i]) != 0;
+    strlcpy(shown[i], lines[i], sizeof shown[i]);
+  }
   strlcpy(shown_hm, hm, sizeof shown_hm);
-  strlcpy(shown_date, date, sizeof shown_date);
-  for (int i = 0; i < 2; ++i) strlcpy(shown_extra[i], extra[i], sizeof shown_extra[i]);
   shown_color = color;
 
-  const int time_cols = set_dot_text(c.time, hm), date_cols = set_dot_text(c.date, date);
-  Field *tf = field_of(c.time_field), *df = field_of(c.date_field);
+  // The time, in Arabic digits when chosen
+  char t[16];
+  strlcpy(t, hm, sizeof t);
+  if (i18n::arabic_units())
+    for (char *p = t; *p; ++p)
+      if (*p >= '0' && *p <= '9') *p = (char)(0x10 + *p - '0');
+  const int time_cols = set_dot_text(c.time, t);
+  Field *tf = field_of(c.time_field);
   tf->cols = time_cols;
-  df->cols = date_cols;
-  tf->color = df->color = color;
-  const int time_w = time_cols * c.TIME_PITCH, date_w = date_cols * c.DATE_PITCH;
-  const int time_h = DotText::ROWS * c.TIME_PITCH, date_h = DotText::ROWS * c.DATE_PITCH;
-  const int extra_h = DotText::ROWS * c.EXTRA_PITCH;
-  int total = time_h + c.GAP + date_h;
-  for (int i = 0; i < 2; ++i)
-    if (extra[i][0]) total += c.EXTRA_GAP + extra_h;
+  tf->color = color;
+  const int time_w = time_cols * c.TIME_PITCH, time_h = DotText::ROWS * c.TIME_PITCH;
   lv_obj_set_size(c.time_field, time_w, time_h);
-  lv_obj_set_size(c.date_field, date_w, date_h);
+
+  // The lines under it, each in 5x7 letters, or in Arabic as a dot picture
+  lv_obj_t *shown_field[3] = {nullptr, nullptr, nullptr};
+  int w[3] = {0, 0, 0}, h[3] = {0, 0, 0};
+  for (int i = 0; i < 3; ++i) {
+    lv_obj_t *latin = i ? c.extra_field[i - 1] : c.date_field;
+    lv_obj_add_flag(latin, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(c.ar_field[i], LV_OBJ_FLAG_HIDDEN);
+    if (!lines[i][0]) continue;
+    lv_obj_t *o = latin;
+    Field *f;
+    if (has_non_ascii(lines[i])) {
+      if (changed[i] || !c.ar[i].lit)
+        set_dot_bitmap(c.ar[i], lines[i], i ? &inter_26b : &inter_34b, c.AR_CELL);
+      if (!c.ar[i].lit) continue;
+      o = c.ar_field[i];
+      f = field_of(o);
+      f->cols = c.ar[i].cols;
+      f->rows = c.ar[i].rows;
+    } else {
+      DotText &dt = i ? c.extra[i - 1] : c.date;
+      f = field_of(o);
+      f->cols = set_dot_text(dt, lines[i]);
+      f->rows = DotText::ROWS;
+    }
+    f->color = color;
+    w[i] = f->cols * f->pitch;
+    h[i] = f->rows * f->pitch;
+    lv_obj_set_size(o, w[i], h[i]);
+    shown_field[i] = o;
+  }
+
+  int total = time_h;
+  for (int i = 0; i < 3; ++i)
+    if (shown_field[i]) total += (i ? c.EXTRA_GAP : c.GAP) + h[i];
   int y = (SCREEN_H - total) / 2;  // everything centred on screen
   lv_obj_set_pos(c.time_field, (SCREEN_W - time_w) / 2, y);
-  y += time_h + c.GAP;
-  lv_obj_set_pos(c.date_field, (SCREEN_W - date_w) / 2, y);
-  y += date_h;
-  for (int i = 0; i < 2; ++i) {
-    lv_obj_t *o = c.extra_field[i];
-    if (!extra[i][0]) {
-      lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-      continue;
-    }
-    const int cols = set_dot_text(c.extra[i], extra[i]);
-    Field *f = field_of(o);
-    f->cols = cols;
-    f->color = color;
-    lv_obj_set_size(o, cols * c.EXTRA_PITCH, extra_h);
-    lv_obj_set_pos(o, (SCREEN_W - cols * c.EXTRA_PITCH) / 2, y + c.EXTRA_GAP);
-    y += c.EXTRA_GAP + extra_h;
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_invalidate(o);
+  y += time_h;
+  for (int i = 0; i < 3; ++i) {
+    if (!shown_field[i]) continue;
+    y += i ? c.EXTRA_GAP : c.GAP;
+    lv_obj_set_pos(shown_field[i], (SCREEN_W - w[i]) / 2, y);
+    y += h[i];
+    lv_obj_remove_flag(shown_field[i], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_invalidate(shown_field[i]);
   }
   lv_obj_invalidate(c.time_field);
-  lv_obj_invalidate(c.date_field);
 }
 
 // ---- brew start: ripples, then a droplet builds up, then the recipe name ---------------

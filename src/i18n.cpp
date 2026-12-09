@@ -2,6 +2,8 @@
 // Format strings keep the same printf specifiers, in the same order.
 #include "i18n.h"
 
+#include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <algorithm>
@@ -93,7 +95,7 @@ Entry table[] = {
   {"Scan with your phone's camera.", "امسح الرمز بكاميرا جوالك."},
   {"Open the setup page", "افتح صفحة الإعداد"},
   {"Then pick your network there.", "ثم اختر شبكتك منها."},
-  {"%s  |  password %s", "%s  |  كلمة المرور %s"},
+  {"%s  |  password %s", "الشبكة %s  |  كلمة المرور %s"},  // starts in Arabic, so it reads right to left
   {"Starting the panel's Wi-Fi...", "جارٍ تشغيل شبكة الشاشة..."},
   {"Connected to %s", "متصل بـ %s"},
   {"Joining %s...", "جارٍ الاتصال بـ %s..."},
@@ -192,8 +194,38 @@ Entry table[] = {
   {"Connection lost. Try again", "انقطع الاتصال. حاول مجددًا"},
   {"Check for the update first", "ابحث عن التحديث أولًا"},
   {"Not enough space for the update", "لا توجد مساحة كافية للتحديث"},
+  {"Download failed (%d). Try again", "فشل التنزيل (%d). حاول مجددًا"},
+  {"Update failed", "فشل التحديث"},
+  {"Upload interrupted", "انقطع رفع الملف"},
+  {"That's the USB-only file. Use the UPDATE-WiFi-or-USB file", "هذا ملف USB فقط. استخدم ملف UPDATE-WiFi-or-USB"},
   {"If an update ever fails to start, the panel goes back to this version by itself.",
    "إذا لم يعمل التحديث، تعود الشاشة إلى هذا الإصدار تلقائيًا."},
+
+  // The phone pages: Wi-Fi setup (on the panel's hotspot) and the update page
+  {"Wi-Fi for your panel", "واي فاي للشاشة"},
+  {"Pick your home network and type its password. The panel joins it and shows the result.",
+   "اختر شبكة منزلك واكتب كلمة مرورها. تتصل بها الشاشة وتعرض النتيجة."},
+  {"Network", "الشبكة"},
+  {"Other...", "أخرى..."},
+  {"Network name", "اسم الشبكة"},
+  {"Choose a network.", "اختر شبكة."},
+  {"Joining", "جارٍ الاتصال بـ"},
+  {"Lost the panel. Try again.", "انقطع الاتصال بالشاشة. حاول مجددًا."},
+  {"Connected to", "متصل بـ"},
+  {"You can close this page.", "يمكنك إغلاق هذه الصفحة."},
+  {"Wrong password. Try again.", "كلمة المرور غير صحيحة. حاول مجددًا."},
+  {"Network not found. Try again.", "لم يتم العثور على الشبكة. حاول مجددًا."},
+  {"Wi-Fi passwords are 8 to 63 characters.", "كلمة مرور الواي فاي من 8 إلى 63 حرفًا."},
+  {"Installed version", "الإصدار المثبّت"},
+  {"Choose the update file", "اختر ملف التحديث"},
+  {"Install update", "ثبّت التحديث"},
+  {"Uploading...", "جارٍ الرفع..."},
+  {"Installed. The panel is restarting.", "تم التثبيت. تعيد الشاشة التشغيل."},
+  {"Failed", "فشل"},
+  {"Connection lost. Try again.", "انقطع الاتصال. حاول مجددًا."},
+  {"Open Settings > Software update on the panel first, then reload this page.",
+   "افتح الإعدادات > تحديث البرنامج على الشاشة أولًا، ثم أعد تحميل هذه الصفحة."},
+  {"Open Settings > Software update on the panel first", "افتح الإعدادات > تحديث البرنامج على الشاشة أولًا"},
 
   // Double Shot page
   {"Scan a code with your phone to shop online or chat on WhatsApp.", "امسح الرمز بجوالك للتسوق أونلاين أو للتواصل عبر واتساب."},
@@ -294,6 +326,15 @@ Entry table[] = {
   {"The panel saves your password so it can sign in again by itself.", "تحفظ الشاشة كلمة المرور لتسجّل الدخول تلقائيًا."},
   {"Saved on the panel, but not to your account: %s", "حُفظت على الشاشة، لكن ليس في حسابك: %s"},
   {"Couldn't delete it from your account: %s", "تعذّر حذفها من حسابك: %s"},
+  {"Wrong email or password", "البريد أو كلمة المرور غير صحيحة"},
+  {"No Wi-Fi", "لا يوجد اتصال بالواي فاي"},
+  {"Connect to Wi-Fi first", "اتصل بالواي فاي أولًا"},
+  {"request failed", "فشل الطلب"},
+  {"bad reply from xBloom", "رد غير متوقع من xBloom"},
+  {"xBloom didn't return a session", "لم يُرجع xBloom جلسة دخول"},
+  {"xBloom's session is too long for the panel", "جلسة xBloom أطول مما تتسع له الشاشة"},
+  {"encryption failed", "فشل التشفير"},
+  {"out of memory", "الذاكرة ممتلئة"},
 
   // Messages from the machine
   {"No water", "لا يوجد ماء"},
@@ -313,7 +354,9 @@ Entry table[] = {
   {"grind size must be 1-80", "درجة الطحن يجب أن تكون بين 1 و 80"},
   {"grinder rpm must be 60-120", "سرعة المطحنة يجب أن تكون بين 60 و 120"},
   {"pour volume must be 0-240 ml", "كمية الصبّة يجب أن تكون بين 0 و 240 ml"},
-  {"temperature must be 20-98 C", "الحرارة يجب أن تكون بين 20 و 98 C"},
+  {"temperature must be 20-99 C", "الحرارة يجب أن تكون بين 20 و 99 C"},
+  {"bad cup type", "نوع الكوب غير صحيح"},
+  {"bad pattern", "نمط الصبّ غير صحيح"},
   {"flow must be 3.0-3.5", "معدل التدفق يجب أن يكون بين 3.0 و 3.5"},
   {"pause must be 0-59 s", "الانتظار يجب أن يكون بين 0 و 59 s"},
   {"no water", "لا يوجد ماء"},
@@ -366,7 +409,16 @@ const char *tr(const char *en) {
   if (cur == Lang::EN || !en || !*en || !sorted) return en;
   const Entry key{en, nullptr};
   const Entry *e = std::lower_bound(table, table + N, key, less);
-  return (e != table + N && strcmp(e->en, en) == 0) ? e->ar : en;
+  if (e != table + N && strcmp(e->en, en) == 0) return e->ar;
+#ifdef UI_SIM
+  // Desktop sim: name English text that has no Arabic yet (user data shows up too).
+  for (const char *p = en; p[0] && p[1]; ++p)
+    if (((p[0] | 32) >= 'a' && (p[0] | 32) <= 'z') && ((p[1] | 32) >= 'a' && (p[1] | 32) <= 'z')) {
+      fprintf(stderr, "untranslated: %s\n", en);
+      break;
+    }
+#endif
+  return en;
 }
 
 namespace {
@@ -383,7 +435,87 @@ const Unit units[] = {
 bool is_alpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 }  // namespace
 
+namespace {
+enum Dir { NONE, LTR, RTL };
+
+// The direction of the strong letter at p (Latin or Arabic), or NONE.
+Dir strong(const char *p) {
+  const uint8_t c = (uint8_t)*p;
+  if ((c | 32) >= 'a' && (c | 32) <= 'z') return LTR;
+  if (c >= 0xD8 && c <= 0xDB) return RTL;  // U+0600-06FF, Arabic letters and digits
+  return NONE;
+}
+
+// Western digits in Arabic text. LVGL's bidi pass keeps a run of digits (with . and ,)
+// in order but, in a right-to-left run, reverses the groups around ":", "/", "-" and
+// "'": "4:41 ص" came out "41:4 ص". So in such a run the groups are written back to
+// front here, and come out in the right order. Which run a number lands in follows
+// LVGL's own rules (lv_bidi.c, get_next_run).
+const char *western_digits(const char *in, char *buf, size_t n) {
+  Dir base = NONE;
+  for (const char *p = in; *p && base == NONE; ++p) base = strong(p);
+  if (base != RTL) {  // left-to-right text needs nothing, unless Arabic follows a number
+    bool arabic = false;
+    for (const char *p = in; *p; ++p) arabic |= strong(p) == RTL;
+    if (!arabic) return in;
+  }
+  const char *seps = ":/-'";
+  size_t o = 0;
+  Dir prev = NONE;  // the last strong letter on this line
+  for (const char *p = in; *p;) {
+    const bool digit = *p >= '0' && *p <= '9';
+    if (!digit) {
+      if (*p == '\n') prev = NONE;
+      const Dir d = strong(p);
+      if (d != NONE) prev = d;
+      if (o + 1 >= n) return in;
+      buf[o++] = *p++;
+      continue;
+    }
+    // A number: groups of digits (with . and ,) joined by single separators
+    const char *start = p, *q = p;
+    int groups = 1;
+    for (;;) {
+      while ((*q >= '0' && *q <= '9') || ((*q == '.' || *q == ',') && q[1] >= '0' && q[1] <= '9')) ++q;
+      if (*q && strchr(seps, *q) && q[1] >= '0' && q[1] <= '9') {
+        ++q;
+        ++groups;
+      } else {
+        break;
+      }
+    }
+    Dir next = NONE;
+    for (const char *r = q; *r && *r != '\n' && next == NONE; ++r) next = strong(r);
+    Dir run;
+    if (prev == LTR) run = LTR;
+    else if (prev == RTL && base != RTL) run = RTL;
+    else run = next != NONE ? next : (base == RTL ? RTL : LTR);
+    const size_t len = q - start;
+    if (o + len + 1 >= n) return in;
+    if (run == RTL && groups > 1) {
+      // Write the groups last first, each separator between the same two groups.
+      const char *end = q;
+      while (end > start) {
+        const char *g = end;
+        while (g > start && !strchr(seps, g[-1])) --g;
+        memcpy(buf + o, g, end - g);
+        o += end - g;
+        if (g > start) buf[o++] = g[-1];
+        end = g > start ? g - 1 : start;
+      }
+    } else {
+      memcpy(buf + o, start, len);
+      o += len;
+    }
+    p = q;
+  }
+  buf[o] = 0;
+  return buf;
+}
+}  // namespace
+
 const char *localize(const char *in, char *buf, size_t n) {
+  if (cur == Lang::AR && !ar_units && in && *in && n >= 8) return western_digits(in, buf, n);
   if (!arabic_units() || !in || !*in || n < 8) return in;
   int dots = 0;
   for (const char *p = in; *p; ++p) dots += *p == '.';

@@ -176,7 +176,11 @@ void rtl_settle(lv_obj_t *o) {
   // "9:25" or "80ml" stay left to right (in an RTL paragraph they'd read "25:9", "ml80").
   lv_obj_set_style_base_dir(o, LV_BASE_DIR_AUTO, 0);
   const lv_text_align_t ta = (lv_text_align_t)lv_obj_get_style_text_align(o, 0);
-  if (ta == LV_TEXT_ALIGN_LEFT) lv_obj_set_style_text_align(o, LV_TEXT_ALIGN_RIGHT, 0);
+  // A label of a set width holding Latin text (a recipe or network name) would sit on
+  // the left of its box: it goes to the right, like the Arabic text around it.
+  const bool fixed_w = lv_obj_get_style_width(o, 0) != LV_SIZE_CONTENT;
+  if (ta == LV_TEXT_ALIGN_LEFT || (ta == LV_TEXT_ALIGN_AUTO && fixed_w))
+    lv_obj_set_style_text_align(o, LV_TEXT_ALIGN_RIGHT, 0);
   else if (ta == LV_TEXT_ALIGN_RIGHT) lv_obj_set_style_text_align(o, LV_TEXT_ALIGN_LEFT, 0);
   swap_chevron(o);
 }
@@ -1662,25 +1666,39 @@ void clock_extras(const struct tm &t, char *hijri, size_t hn, char *prayer, size
   hijri[0] = prayer[0] = 0;
   const int y = t.tm_year + 1900, m = t.tm_mon + 1, d = t.tm_mday;
   int hy, hm, hd;
+  const bool ar = i18n::rtl();  // Arabic: the dot clock draws these lines in Arabic letters
   if (net::pref_hijri() && islamic::hijri(y, m, d, hy, hm, hd))
-    snprintf(hijri, hn, "%d %s %d", hd, islamic::hijri_month(hm), hy);
+    snprintf(hijri, hn, "%d %s %d", hd, ar ? islamic::hijri_month_ar(hm) : islamic::hijri_month(hm), hy);
   if (net::pref_prayer()) {
     int at;
     bool tomorrow;
     const int p = islamic::next_prayer(y, m, d, t.tm_hour * 60 + t.tm_min, islamic::city(net::pref_city()), at, tomorrow);
     const int h = (at / 60) % 12;
-    snprintf(prayer, pn, "%s %d:%02d", islamic::prayer_name(p), h ? h : 12, at % 60);
+    snprintf(prayer, pn, "%s %d:%02d", ar ? islamic::prayer_name_ar(p) : islamic::prayer_name(p), h ? h : 12, at % 60);
   }
+}
+
+// The date under the clock: "MON 2 NOV", or in Arabic "الاثنين ٢ نوفمبر".
+void clock_date(const struct tm &t, char *out, size_t n) {
+  if (i18n::rtl()) {
+    static const char *const DAYS[7] = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+    static const char *const MONTHS[12] = {"يناير", "فبراير", "مارس",   "أبريل",  "مايو",   "يونيو",
+                                           "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
+    snprintf(out, n, "%s %d %s", DAYS[t.tm_wday % 7], t.tm_mday, MONTHS[t.tm_mon % 12]);
+    return;
+  }
+  char day[8], month[8];
+  strftime(day, sizeof day, "%a", &t);
+  strftime(month, sizeof month, "%b", &t);
+  snprintf(out, n, "%s %d %s", day, t.tm_mday, month);  // MON 2 NOV
 }
 
 void refresh_clock() {
   struct tm t;
   if (!net::local_time(&t)) return;
-  char hm[16], day[8], month[8], date[32], hijri[40], prayer[24];
+  char hm[16], date[64], hijri[64], prayer[40];
   format_clock(t, hm, sizeof hm);
-  strftime(day, sizeof day, "%a", &t);
-  strftime(month, sizeof month, "%b", &t);
-  snprintf(date, sizeof date, "%s %d %s", day, t.tm_mday, month);  // MON 2 NOV
+  clock_date(t, date, sizeof date);
   clock_extras(t, hijri, sizeof hijri, prayer, sizeof prayer);
   dotfx::clock_set(clock_layer, hm, date, clock_color_pref(), hijri, prayer);
 }
@@ -2636,25 +2654,31 @@ void build_timer_sheet() {
   lv_obj_set_width(tm_name, dw - 2 * pad);
   lv_obj_set_pos(tm_name, pad, pad + 40);
 
-  // Wheels on the left (always hour : minute, left to right), how it works on the right.
+  // Wheels on the left (hour : minute always left to right), how it works on the right.
   const int wy = pad + 76, wh = 168;
   lv_obj_t *wheels = group(dialog, pad, wy, 300, wh);  // moves to the right in Arabic; its insides don't
   lv_obj_set_style_base_dir(wheels, LV_BASE_DIR_LTR, 0);
-  static std::string minutes;
-  if (minutes.empty())
-    for (int m = 0; m < 60; m += 5) {
-      char s[4];
-      snprintf(s, sizeof s, "%02d", m);
-      if (!minutes.empty()) minutes += "\n";
-      minutes += s;
-    }
-  tm_hour = wheel(wheels, "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12", 0, 84, LV_ROLLER_MODE_INFINITE);
+  // The numbers in Arabic digits when chosen. Arabic puts AM / PM first, on the left
+  // (it reads "٦:٣٠ ص" right to left); hour : minute stay left to right.
+  static std::string hours, minutes;
+  hours.clear();
+  minutes.clear();
+  for (int i = 0; i < 12; ++i) {
+    char s[8], buf[24];
+    snprintf(s, sizeof s, "%d", i + 1);
+    hours += (i ? "\n" : "") + std::string(i18n::localize(s, buf, sizeof buf));
+    snprintf(s, sizeof s, "%02d", i * 5);
+    minutes += (i ? "\n" : "") + std::string(i18n::localize(s, buf, sizeof buf));
+  }
+  const bool ampm_first = rtl;
+  const int hx = ampm_first ? 108 : 0, ax = ampm_first ? 0 : 204;
+  tm_hour = wheel(wheels, hours.c_str(), hx, 84, LV_ROLLER_MODE_INFINITE);
   lv_obj_t *colon = text(wheels, ":", &inter_34b, hex(TEXT));
-  lv_obj_set_pos(colon, 90, 60);
-  tm_min = wheel(wheels, minutes.c_str(), 108, 84, LV_ROLLER_MODE_INFINITE);
+  lv_obj_set_pos(colon, hx + 90, 60);
+  tm_min = wheel(wheels, minutes.c_str(), hx + 108, 84, LV_ROLLER_MODE_INFINITE);
   static std::string ampm;
   ampm = std::string(tr("AM")) + "\n" + tr("PM");
-  tm_ampm = wheel(wheels, ampm.c_str(), 204, 92, LV_ROLLER_MODE_NORMAL);
+  tm_ampm = wheel(wheels, ampm.c_str(), ax, 92, LV_ROLLER_MODE_NORMAL);
   lv_obj_add_flag(colon, RTL_KEEP);
   for (lv_obj_t *r : {tm_hour, tm_min, tm_ampm}) {
     lv_obj_add_flag(r, RTL_KEEP);

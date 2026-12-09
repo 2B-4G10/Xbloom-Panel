@@ -2,6 +2,8 @@
 // Wi-Fi work happens on its own task; the UI only reads state and sets requests.
 #include "panel_net.h"
 
+#include "i18n.h"
+
 #include <Arduino.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -247,7 +249,7 @@ void install_latest() {
   if (!http || status != 200 || length <= 0) {
     if (http) finish(http);
     char why[64];
-    snprintf(why, sizeof why, "Download failed (%d). Try again", status);
+    snprintf(why, sizeof why, i18n::tr("Download failed (%d). Try again"), status);
     return fail_update(why);
   }
   if (!Update.begin((size_t)length, U_FLASH)) {
@@ -367,7 +369,7 @@ void online_updates() {
 }
 
 // ---- the web page -----------------------------------------------------------------
-const char PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
+const char PAGE[] PROGMEM = R"HTML(<!doctype html><html dir="%DIR%" lang="%LANG%"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>xBloom Panel update</title>
 <style>
 :root{color-scheme:dark}body{margin:0;background:#000;color:#fff;font:16px -apple-system,system-ui,sans-serif}
@@ -377,32 +379,54 @@ input[type=file]{width:100%;color:#fff}button{margin-top:20px;width:100%;border:
 font-size:17px;font-weight:600;background:#fff;color:#000}button:disabled{opacity:.4}
 .bar{height:8px;background:#2c2c2e;border-radius:4px;margin-top:20px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#34c759}
 #msg{margin-top:14px;min-height:22px;color:#aeaeb2}.err{color:#ff6b6b!important}.ok{color:#34c759!important}
-</style></head><body><main><h1>xBloom Panel</h1><p class="sub">Installed version %VER%</p>
-<div class="card"><label for="f">Choose the update file (<b>%FILE%</b>)</label>
-<input id="f" type="file" accept=".bin"><button id="b" disabled>Install update</button>
+</style></head><body><main><h1>xBloom Panel</h1><p class="sub">~Installed version~ %VER%</p>
+<div class="card"><label for="f">~Choose the update file~ (<b>%FILE%</b>)</label>
+<input id="f" type="file" accept=".bin"><button id="b" disabled>~Install update~</button>
 <div class="bar"><i id="p"></i></div><div id="msg"></div></div></main><script>
 const f=document.getElementById('f'),b=document.getElementById('b'),p=document.getElementById('p'),m=document.getElementById('msg');
 f.onchange=()=>{b.disabled=!f.files.length;m.textContent='';m.className=''};
 b.onclick=()=>{const x=new XMLHttpRequest(),d=new FormData();d.append('fw',f.files[0]);b.disabled=f.disabled=true;
-m.className='';m.textContent='Uploading...';x.upload.onprogress=e=>{if(e.lengthComputable)p.style.width=(e.loaded/e.total*100)+'%'};
+m.className='';m.textContent='~Uploading...~';x.upload.onprogress=e=>{if(e.lengthComputable)p.style.width=(e.loaded/e.total*100)+'%'};
 x.onload=()=>{let r={};try{r=JSON.parse(x.responseText)}catch(e){}
-if(x.status==200&&r.ok){p.style.width='100%';m.className='ok';m.textContent='Installed. The panel is restarting.'}
-else{m.className='err';m.textContent=r.error||('Failed ('+x.status+')');b.disabled=f.disabled=false}};
-x.onerror=()=>{m.className='err';m.textContent='Connection lost. Try again.';b.disabled=f.disabled=false};
+if(x.status==200&&r.ok){p.style.width='100%';m.className='ok';m.textContent='~Installed. The panel is restarting.~'}
+else{m.className='err';m.textContent=r.error||('~Failed~ ('+x.status+')');b.disabled=f.disabled=false}};
+x.onerror=()=>{m.className='err';m.textContent='~Connection lost. Try again.~';b.disabled=f.disabled=false};
 x.open('POST','/update');x.send(d)};
 </script></body></html>)HTML";
 
+// The phone pages speak the panel's language. Their words are marked ~like this~ and
+// come from the panel's translations (i18n.cpp); in Arabic the page reads right to left.
+String in_panel_language(const char *page) {
+  std::string out;
+  out.reserve(strlen(page) + 512);
+  for (const char *p = page; *p;) {
+    const char *open = strchr(p, '~'), *close = open ? strchr(open + 1, '~') : nullptr;
+    if (!close) {
+      out += p;
+      break;
+    }
+    out.append(p, open - p);
+    out += i18n::tr(std::string(open + 1, close - open - 1).c_str());
+    p = close + 1;
+  }
+  String page_out(out.c_str());
+  page_out.replace("%DIR%", i18n::rtl() ? "rtl" : "ltr");
+  page_out.replace("%LANG%", i18n::rtl() ? "ar" : "en");
+  return page_out;
+}
+
 void reply_json(int status, bool ok, const char *err = "") {
   server.send(status, "application/json",
-              ok ? String("{\"ok\":true}") : String("{\"ok\":false,\"error\":\"") + err + "\"}");
+              ok ? String("{\"ok\":true}") : String("{\"ok\":false,\"error\":\"") + i18n::tr(err) + "\"}");
 }
 
 void serve_page() {
   if (!page_open) {
-    server.send(403, "text/plain", "Open Settings > Software update on the panel first, then reload this page.");
+    server.send(403, "text/plain; charset=utf-8",
+                i18n::tr("Open Settings > Software update on the panel first, then reload this page."));
     return;
   }
-  String page = FPSTR(PAGE);
+  String page = in_panel_language(PAGE);
   page.replace("%VER%", FW_VERSION);
   page.replace("%FILE%", UPDATE_FILE);
   server.send(200, "text/html", page);
@@ -479,29 +503,29 @@ void finish_upload() {
 }
 
 // ---- the setup page (on the panel's hotspot) ------------------------------------------
-const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
+const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html dir="%DIR%" lang="%LANG%"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>xBloom Panel Wi-Fi</title>
 <style>:root{color-scheme:dark}body{background:#000;color:#fff;font:17px -apple-system,system-ui,sans-serif;max-width:440px;margin:auto;padding:24px}
 h1{font-size:26px;margin:0 0 6px}p{color:#aeaeb2;margin:0 0 20px}label{display:block;color:#8e8e93;font-size:14px;margin:16px 0 6px}
 select,input,button{width:100%;box-sizing:border-box;font:inherit;border-radius:12px;border:0;padding:14px}
 select,input{background:#1c1c1e;color:#fff}button{background:#fff;color:#000;font-weight:600;margin-top:24px}
 #m{margin-top:20px;color:#aeaeb2}.ok{color:#34c759!important}.err{color:#ff6b6b!important}</style></head><body>
-<h1>Wi-Fi for your panel</h1><p>Pick your home network and type its password. The panel joins it and shows the result.</p>
-<form id="f"><label>Network</label><select id="s">%OPTIONS%<option value="">Other...</option></select>
-<input id="o" placeholder="Network name" style="display:none;margin-top:8px" maxlength="32">
-<label>Password</label><input id="p" type="password" placeholder="Password" maxlength="63" autocomplete="off">
-<button id="b">Join</button></form><div id="m"></div>
+<h1>~Wi-Fi for your panel~</h1><p>~Pick your home network and type its password. The panel joins it and shows the result.~</p>
+<form id="f"><label>~Network~</label><select id="s">%OPTIONS%<option value="">~Other...~</option></select>
+<input id="o" placeholder="~Network name~" style="display:none;margin-top:8px" maxlength="32">
+<label>~Password~</label><input id="p" type="password" placeholder="~Password~" maxlength="63" autocomplete="off">
+<button id="b">~Join~</button></form><div id="m"></div>
 <script>const $=i=>document.getElementById(i),m=$('m');
 $('s').onchange=()=>{$('o').style.display=$('s').value?'none':'block'};$('s').onchange();
-$('f').onsubmit=e=>{e.preventDefault();const n=$('s').value||$('o').value;if(!n){m.textContent='Choose a network.';return}
-$('b').disabled=true;m.className='';m.textContent='Joining '+n+'...';
+$('f').onsubmit=e=>{e.preventDefault();const n=$('s').value||$('o').value;if(!n){m.textContent='~Choose a network.~';return}
+$('b').disabled=true;m.className='';m.textContent='~Joining~ '+n+'...';
 fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ssid='+encodeURIComponent(n)+'&pass='+encodeURIComponent($('p').value)})
 .then(r=>r.json()).then(j=>{if(!j.ok){m.className='err';m.textContent=j.error;$('b').disabled=false;return}poll()})
-.catch(()=>{m.className='err';m.textContent='Lost the panel. Try again.';$('b').disabled=false})};
+.catch(()=>{m.className='err';m.textContent='~Lost the panel. Try again.~';$('b').disabled=false})};
 function poll(){fetch('/wifi/status').then(r=>r.json()).then(j=>{
-if(j.state=='connected'){m.className='ok';m.textContent='Connected to '+j.ssid+'. You can close this page.';return}
-if(j.state=='wrong'){m.className='err';m.textContent='Wrong password. Try again.';$('b').disabled=false;return}
-if(j.state=='notfound'){m.className='err';m.textContent='Network not found. Try again.';$('b').disabled=false;return}
+if(j.state=='connected'){m.className='ok';m.textContent='~Connected to~ '+j.ssid+'. ~You can close this page.~';return}
+if(j.state=='wrong'){m.className='err';m.textContent='~Wrong password. Try again.~';$('b').disabled=false;return}
+if(j.state=='notfound'){m.className='err';m.textContent='~Network not found. Try again.~';$('b').disabled=false;return}
 setTimeout(poll,1000)}).catch(()=>setTimeout(poll,1500))}
 </script></body></html>)HTML";
 
@@ -533,7 +557,7 @@ void serve_setup_page() {
       options += "</option>";
     }
   }
-  String page = FPSTR(SETUP_PAGE);
+  String page = in_panel_language(SETUP_PAGE);
   page.replace("%OPTIONS%", options);
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "text/html", page);

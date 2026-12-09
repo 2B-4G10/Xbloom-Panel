@@ -26,6 +26,9 @@
 /* Colour emoji are image glyphs (src/emoji.cpp) */
 #define LV_USE_IMGFONT 1
 
+/* Arabic lines under the dot clock are drawn once off-screen, then read back as dots */
+#define LV_USE_SNAPSHOT 1
+
 #define LV_USE_PERF_MONITOR 0
 #define LV_USE_MEM_MONITOR 0
 #endif

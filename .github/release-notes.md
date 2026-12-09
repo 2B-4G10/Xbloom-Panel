@@ -19,6 +19,14 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - ☁️ **Back up your settings to xBloom.** **Settings → xBloom account → Back up** saves your screen, clock, prayer city, language and update choices. **Restore** brings them back, and a new or reset panel signed in to the same account offers to restore them by itself.
 - ⏰ **Brew timer on every recipe.** Open any recipe and tap **Timer** at the top, pick a time on the wheels and tap **Set timer**. Put the beans in and your cup on the scale the night before, and the panel starts the brew by itself at that time, with no "Place your cup" question. A bell and the time sit in the status bar while it's waiting, and the button counts down: **6:30 AM · in 8 h 30 min**. Tap it again to change the time or **Turn off**. Works for every recipe, including ones you add later.
 
+### 🛠️ Improved
+- 🇸🇦 **The clock speaks Arabic.** With the panel in Arabic, the idle clock shows the day and month, the Hijri date and the next prayer in Arabic letters, still drawn in dots: **الاثنين ٢ نوفمبر**, **٢٢ جمادى الأولى ١٤٤٨**, **الظهر ١١:٣٧**. The big time uses Arabic digits too when you've chosen them.
+- 📱 **Phone pages in Arabic.** The Wi-Fi setup page and the update page open in Arabic, right to left, when the panel is in Arabic.
+- 🔤 **Tidier Arabic screens.** English names, like recipes and Wi-Fi networks, now sit on the right like the Arabic around them. The timer wheels use Arabic digits with ص / م first, the hotspot line on the QR screen reads in order, and messages from your xBloom account and from updates are in Arabic too.
+
+### 🐞 Fixed
+- With **العربية · وحدات إنجليزية**, some times and dates read backwards (**41:4 ص** for 4:41 AM, **15'03''** for 3 min 15 s). They now read the right way round.
+
 ### 💡 Good to know
 - The backup lives in your xBloom account as a recipe called **xBloom Panel settings**. The panel hides it; the xBloom app shows it in your recipes. Please don't brew or delete it there.
 - Prayer times follow the Umm al-Qura method used across Saudi Arabia (Fajr at 18.5°, Isha 90 minutes after Maghrib, 120 in Ramadan).

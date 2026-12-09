@@ -108,6 +108,7 @@ const char *const MONTHS[12] = {"MUHARRAM", "SAFAR",   "RABI I",  "RABI II", "JU
 const char *const MONTHS_AR[12] = {"محرم",   "صفر",  "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
                                    "رجب",    "شعبان", "رمضان",     "شوال",       "ذو القعدة",    "ذو الحجة"};
 const char *const PRAYERS[N_TIMES] = {"FAJR", "SUNRISE", "DHUHR", "ASR", "MAGHRIB", "ISHA"};
+const char *const PRAYERS_AR[N_TIMES] = {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"};
 
 // Days since 1 Jan 1970 of a Gregorian date (Howard Hinnant's days_from_civil).
 long days_from_civil(int y, int m, int d) {
@@ -186,6 +187,7 @@ bool hijri(int y, int m, int d, int &hy, int &hm, int &hd) {
 const char *hijri_month(int m) { return MONTHS[(m - 1 + 12) % 12]; }
 const char *hijri_month_ar(int m) { return MONTHS_AR[(m - 1 + 12) % 12]; }
 const char *prayer_name(int p) { return PRAYERS[p >= 0 && p < N_TIMES ? p : 0]; }
+const char *prayer_name_ar(int p) { return PRAYERS_AR[p >= 0 && p < N_TIMES ? p : 0]; }
 
 Times prayer_times(int y, int m, int d, double lat, double lon, double tz_hours, bool ramadan) {
   // Julian day at local midnight, shifted to the city's longitude.

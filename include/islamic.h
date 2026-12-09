@@ -25,7 +25,8 @@ struct Times {
   int min[N_TIMES];
 };
 Times prayer_times(int y, int m, int d, double lat, double lon, double tz_hours, bool ramadan);
-const char *prayer_name(int p);  // "FAJR", for the dot clock
+const char *prayer_name(int p);     // "FAJR", for the dot clock
+const char *prayer_name_ar(int p);  // "الفجر"
 
 // The next of the five prayers (sunrise left out) after `now_min`; `tomorrow` is set
 // when it is tomorrow's Fajr. `out_min` is its time.
