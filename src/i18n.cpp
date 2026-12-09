@@ -416,7 +416,6 @@ Entry table[] = {
   {"Apple Home & Alexa", "Apple Home و Alexa"},
   {"ALEXA", "ALEXA"},
   {"Alexa", "Alexa"},
-  {"Alexa on", "Alexa يعمل"},
   {"Now say \"Alexa, discover devices\"", "قل الآن \"Alexa, discover devices\""},
   {"Say \"Alexa, discover devices\" to an Echo on the same Wi-Fi, then \"Alexa, turn on Brew coffee\".",
    "قل \"Alexa, discover devices\" لجهاز Echo على نفس الواي فاي، ثم \"Alexa, turn on Brew coffee\"."},

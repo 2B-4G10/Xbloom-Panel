@@ -15,6 +15,8 @@ LV_FONT_DECLARE(inter_clock);
 LV_FONT_DECLARE(inter_44);
 LV_IMAGE_DECLARE(boot_logo);   // src/boot_logo.c
 LV_IMAGE_DECLARE(store_logo);  // src/store_logo.c
+LV_IMAGE_DECLARE(apple_home_logo);  // src/brand_logos.c (tools/make_brand_logos.py)
+LV_IMAGE_DECLARE(alexa_logo);
 
 namespace th {
 // Not inline on purpose: inlined, GCC 14 for Xtensa may keep the colour as a

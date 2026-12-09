@@ -988,12 +988,24 @@ lv_obj_t *section(lv_obj_t *parent, const char *title, int x, int y, int w, int 
 }
 
 // One row: its name on the left; a value (and a chevron when tappable) on the right.
-lv_obj_t *row(lv_obj_t *card, int i, int h, const char *label, lv_obj_t **value_out, lv_event_cb_t on_tap) {
+// Up to two logos (brand_logos.c) go before the name, centred on the row like the text.
+constexpr int LOGO = 28, LOGO_GAP = 6;
+lv_obj_t *row(lv_obj_t *card, int i, int h, const char *label, lv_obj_t **value_out, lv_event_cb_t on_tap,
+              const lv_image_dsc_t *logo = nullptr, const lv_image_dsc_t *logo2 = nullptr) {
   const int w = lv_obj_get_style_width(card, 0);
   lv_obj_t *r = group(card, 0, i * h, w, h);
+  int name_x = 16;
   if (i > 0) box(r, 16, 0, w - 16, 1, HAIRLINE, 0);  // divider
+  for (const lv_image_dsc_t *src : {logo, logo2}) {
+    if (!src) continue;
+    lv_obj_t *img = lv_image_create(r);
+    lv_image_set_src(img, src);
+    lv_obj_align(img, LV_ALIGN_LEFT_MID, name_x, 0);
+    name_x += LOGO + LOGO_GAP;
+  }
+  if (name_x > 16) name_x += 12 - LOGO_GAP;  // a little more room between the logos and the name
   lv_obj_t *name = text(r, label, &inter_20, hex(TEXT));
-  lv_obj_align(name, LV_ALIGN_LEFT_MID, 16, 0);
+  lv_obj_align(name, LV_ALIGN_LEFT_MID, name_x, 0);
   int value_right = -16;
   if (on_tap) {
     lv_obj_align(text(r, LV_SYMBOL_RIGHT, &lv_font_montserrat_16, hex(0x48484A)), LV_ALIGN_RIGHT_MID, -16, 0);
@@ -1005,7 +1017,7 @@ lv_obj_t *row(lv_obj_t *card, int i, int h, const char *label, lv_obj_t **value_
   if (value_out) {  // the value gets all the width the name leaves
     *value_out = text(r, "", &inter_20, hex(MUTED));
     lv_obj_update_layout(name);
-    fit_text(*value_out, w - 16 - lv_obj_get_width(name) - 24 + value_right, h - 8);
+    fit_text(*value_out, w - name_x - lv_obj_get_width(name) - 24 + value_right, h - 8);
     lv_obj_set_style_text_align(*value_out, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_align(*value_out, LV_ALIGN_RIGHT_MID, value_right, 0);
   }
@@ -1089,7 +1101,6 @@ void back_to_settings(lv_event_t *) { load(scr_home, Anim::PopRight); }
 
 // ---- the Settings tab ------------------------------------------------------------
 void open_homekit(lv_event_t *);  // Smart Home screen (Apple Home, Alexa), further down
-lv_obj_t *st_hk_val;
 // Two columns: Connection | Screen, then About | Language.
 void build_settings_page(lv_obj_t *page) {
   lv_obj_set_pos(text(page, "Settings", &inter_34b, hex(TEXT)), M, SB + 2);
@@ -1139,9 +1150,10 @@ void build_settings_page(lv_obj_t *page) {
   row(screen, 3, rh, "Clock options", nullptr, open_clock_options);
   refresh_screen_prefs();
 
-  // Apple Home and Alexa: their own screen (pairing code, reset). The machine's name is on Home.
+  // Apple Home and Alexa: their own screen (pairing code, reset, status). The machine's name is on Home.
+  // Their logos fill the row, so the status shows on that screen only.
   lv_obj_t *smart_home = section(page, "SMART HOME", M, y1, col_w, 1, rh);
-  row(smart_home, 0, rh, "Apple Home & Alexa", &st_hk_val, open_homekit);
+  row(smart_home, 0, rh, "Apple Home & Alexa", nullptr, open_homekit, &apple_home_logo, &alexa_logo);
 
   // 0 English · 1 Arabic with Arabic numbers and units ("٨٠ مل") · 2 Arabic with English units ("80 ml").
   // A change is saved and the panel restarts, to build every screen in the new language.
@@ -4193,16 +4205,8 @@ const char *hk_state_word(homekit::State s) {
   }
 }
 
-// The Settings row: Apple Home's state, else whether Alexa is on.
-const char *smart_home_word() {
-  const homekit::State s = homekit::state();
-  if (s != homekit::State::Off) return hk_state_word(s);
-  return alexa::enabled() ? "Alexa on" : "Off";
-}
-
 void refresh_homekit() {
   const homekit::State s = homekit::state();
-  if (st_hk_val) set_text(st_hk_val, smart_home_word());
   if (!scr_homekit || s == hk_shown) return;
   hk_shown = s;
   set_text(hk_status, hk_state_word(s));
@@ -4231,7 +4235,7 @@ void build_homekit() {
   const int rh = 52, col_w = (W - 2 * M - G) / 2, x2 = M + col_w + G, y0 = 96;
 
   lv_obj_t *card = section(scr_homekit, "APPLE HOME", M, y0, col_w, 3, rh);
-  toggle(row(card, 0, rh, "Apple Home", nullptr, nullptr), homekit::enabled(),
+  toggle(row(card, 0, rh, "Apple Home", nullptr, nullptr, &apple_home_logo), homekit::enabled(),
          [](lv_event_t *e) { hk_restart(switched_on(e)); });
   lv_obj_t *status_row = row(card, 1, rh, "Status", nullptr, nullptr);
   hk_status = text(status_row, "", &inter_20, hex(SUB));
@@ -4248,7 +4252,7 @@ void build_homekit() {
   // Alexa: on at once, no restart. Echo devices find the panel by themselves.
   const int y1 = y0 + 24 + 3 * rh + G;
   lv_obj_t *alexa_card = section(scr_homekit, "ALEXA", M, y1, col_w, 1, rh);
-  toggle(row(alexa_card, 0, rh, "Alexa", nullptr, nullptr), alexa::enabled(), [](lv_event_t *e) {
+  toggle(row(alexa_card, 0, rh, "Alexa", nullptr, nullptr, &alexa_logo), alexa::enabled(), [](lv_event_t *e) {
     alexa::set_enabled(switched_on(e));
     if (switched_on(e)) show_toast("Now say \"Alexa, discover devices\"");
     refresh_homekit();
