@@ -37,6 +37,7 @@ bool g_enabled = false;
 volatile State g_state = State::Off;
 char g_code[12] = "";     // "123-45-678"
 char g_payload[24] = "";  // "X-HM://..."
+char g_setup_id[5] = "";  // the 4 characters after the code in the QR payload
 
 std::mutex mu;  // guards everything below
 Status g_status;
@@ -250,14 +251,11 @@ bool paired() {
 }
 
 void task(void *) {
-  homeSpan.setLogLevel(-1)  // its log would flood the panel's serial log
-      .setSerialInputDisable(true)
+  homeSpan.setSerialInputDisable(true)
       .setPortNum(HAP_PORT)
       .setHostNameSuffix("")
-      .setSketchVersion(FW_VERSION);
-  char setup_id[5];
-  strlcpy(setup_id, prefs.getString("qrid", "").c_str(), sizeof setup_id);
-  homeSpan.setQRID(setup_id);
+      .setSketchVersion(FW_VERSION)
+      .setQRID(g_setup_id);
   homeSpan.begin(Category::Bridges, "xBloom Panel", "xbloom-panel", "xBloom Panel");
 
   // Wait for the favourites (the UI sends them as it starts), so the first database
@@ -316,19 +314,22 @@ void begin() {
   prefs.begin("homekit", false);
   g_enabled = prefs.getBool("on", false);
 #ifdef XB_EMULATOR
-  return;  // no Wi-Fi radio in QEMU
+  g_enabled = false;  // no Wi-Fi radio in QEMU
 #endif
   if (!g_enabled) return;
   g_state = State::Starting;
 
   // The pairing code: random for each panel, made once. HomeSpan keeps only a
   // verifier made from it, so the code itself is kept here to show it.
+  homeSpan.setLogLevel(-1);  // its log would flood the panel's serial log
   String code = prefs.getString("code", ""), id = prefs.getString("qrid", "");
+  bool have_verifier = false;
   nvs_handle_t h;
-  size_t len = 0;
-  const bool have_verifier = nvs_open("SRP", NVS_READONLY, &h) == ESP_OK &&
-                             (nvs_get_blob(h, "VERIFYDATA", nullptr, &len) == ESP_OK || (nvs_close(h), false)) &&
-                             (nvs_close(h), true);
+  if (nvs_open("SRP", NVS_READONLY, &h) == ESP_OK) {
+    size_t len = 0;
+    have_verifier = nvs_get_blob(h, "VERIFYDATA", nullptr, &len) == ESP_OK;
+    nvs_close(h);
+  }
   if (code.length() != 8 || id.length() != 4 || !have_verifier) {
     char digits[9], setup_id[5];
     new_code(digits);
@@ -339,6 +340,7 @@ void begin() {
     code = digits;
     id = setup_id;
   }
+  strlcpy(g_setup_id, id.c_str(), sizeof g_setup_id);
   snprintf(g_code, sizeof g_code, "%.3s-%.2s-%.3s", code.c_str(), code.c_str() + 3, code.c_str() + 5);
   HapQR qr;
   strlcpy(g_payload, qr.get((uint32_t)atol(code.c_str()), id.c_str(), (uint8_t)Category::Bridges), sizeof g_payload);

@@ -4114,7 +4114,7 @@ void cancel_loaded() {
 void home_brew(uint32_t key) {
   PanelRecipe *p = home_recipe(key);
   wake_req = true;
-  if (!p || link != LinkState::Connected || flow != Flow::Idle) {
+  if (!p || link != LinkState::Connected || flow != Flow::Idle || grinding || pouring) {
     homekit::request_failed();
     return show_toast(!p ? "Apple Home: no recipe to brew yet"
                       : link != LinkState::Connected ? "Apple Home: the xBloom isn't connected"
