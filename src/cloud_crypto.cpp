@@ -2,7 +2,11 @@
 #include "cloud_crypto.h"
 
 #include <mbedtls/base64.h>
+#include <mbedtls/build_info.h>
 #include <mbedtls/pk.h>
+#if MBEDTLS_VERSION_MAJOR >= 4
+#include <psa/crypto.h>
+#endif
 #include <string.h>
 
 #include <algorithm>
@@ -46,6 +50,33 @@ bool to_base64(const std::vector<unsigned char> &bin, std::string &out) {
 
 }  // namespace
 
+#if MBEDTLS_VERSION_MAJOR >= 4
+// mbedTLS 4 (ESP-IDF 6): RSA goes through PSA, which draws its own random numbers
+// (the hardware RNG on the panel), so rng is not used.
+bool encrypt_body(const char *key_pem, const std::string &plain, std::string &out_b64, Rng, void *) {
+  if (psa_crypto_init() != PSA_SUCCESS) return false;
+  PublicKey key;
+  if (!key.load(key_pem)) return false;
+  psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+  if (mbedtls_pk_get_psa_attributes(&key.ctx, PSA_KEY_USAGE_ENCRYPT, &attr) != 0) return false;
+  psa_set_key_algorithm(&attr, PSA_ALG_RSA_PKCS1V15_CRYPT);
+  mbedtls_svc_key_id_t id = MBEDTLS_SVC_KEY_ID_INIT;
+  if (mbedtls_pk_import_into_psa(&key.ctx, &attr, &id) != 0) return false;
+  const size_t block = (mbedtls_pk_get_bitlen(&key.ctx) + 7) / 8;
+  std::vector<unsigned char> cipher;
+  bool ok = true;
+  for (size_t at = 0; ok && at < plain.size(); at += PLAIN_PER_BLOCK) {
+    const size_t n = std::min(PLAIN_PER_BLOCK, plain.size() - at);
+    cipher.resize(cipher.size() + block);
+    size_t produced = 0;
+    ok = psa_asymmetric_encrypt(id, PSA_ALG_RSA_PKCS1V15_CRYPT, (const uint8_t *)plain.data() + at, n, nullptr, 0,
+                                cipher.data() + cipher.size() - block, block, &produced) == PSA_SUCCESS &&
+         produced == block;
+  }
+  psa_destroy_key(id);
+  return ok && to_base64(cipher, out_b64);
+}
+#else
 bool encrypt_body(const char *key_pem, const std::string &plain, std::string &out_b64, Rng rng, void *rng_ctx) {
   PublicKey key;
   if (!key.load(key_pem)) return false;
@@ -62,5 +93,6 @@ bool encrypt_body(const char *key_pem, const std::string &plain, std::string &ou
   }
   return to_base64(cipher, out_b64);
 }
+#endif
 
 }  // namespace cloudcrypto

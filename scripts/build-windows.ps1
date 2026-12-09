@@ -22,7 +22,7 @@ $ProgressPreference = 'SilentlyContinue'
 $RepoUrl     = 'https://github.com/2B-4G10/Xbloom-Panel'
 $Dir         = if ($env:XBP_DIR) { $env:XBP_DIR } else { Join-Path $HOME 'Xbloom-Panel' }
 $Baud        = if ($env:XBP_BAUD) { $env:XBP_BAUD } else { '115200' }
-$PioPkg      = 'pioarduino==6.1.19'   # the PlatformIO Core the ESP32 platform itself uses (see requirements-build.txt)
+$PioPkg      = 'pioarduino==6.2.1'   # the PlatformIO Core the ESP32 platform itself uses (see requirements-build.txt)
 $EnvName     = 'crowpanel-advance-43'
 $PioHome     = Join-Path $HOME '.platformio'
 $Penv        = Join-Path $PioHome 'penv'
@@ -106,8 +106,6 @@ if ($have -ne $want) {
   & $PenvPy -m pip uninstall -y -q platformio 2>$null | Out-Null   # stock core, if an older install left it
   Run $PenvPy @('-m','pip','install','-q','--force-reinstall',$PioPkg)
 }
-# starlette newer than pioarduino asks for: security fixes, used only by `pio home` (requirements-build-overrides.txt)
-& $PenvPy -m pip install -q --upgrade 'starlette>=1.3.1' 2>$null | Out-Null
 Ok (& $Pio --version)
 
 Step 'esptool (for the backup and the flash)'

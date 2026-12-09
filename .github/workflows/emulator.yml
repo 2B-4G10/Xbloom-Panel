@@ -68,11 +68,57 @@ jobs:
           for i in $(seq 1 480); do
             sleep 5
             if grep -aqE '\[emu\] (PASSED|FAILED)' serial.log; then sleep 2; break; fi
-            if [ "$(grep -ac 'Guru Meditation' serial.log)" -ge 2 ]; then echo "crashing"; break; fi
+            if [ "$(grep -acE 'Guru Meditation|abort\(\) was called' serial.log)" -ge 2 ]; then echo "crashing"; break; fi
             if ! kill -0 $QEMU 2>/dev/null; then echo "QEMU stopped"; break; fi
           done
           kill $QEMU 2>/dev/null || true
-          grep -aE '^\[|xBloom Panel|Guru|Backtrace|reason' serial.log
+          grep -aE '^\[|xBloom Panel|Guru|Backtrace|abort|E \(|reason' serial.log | head -400
+
+      # Panels in the field keep the bootloader and partition table they were first flashed
+      # with: a Wi-Fi update only writes the other app slot. So start the latest stable release
+      # as a panel has it, put this build in its second slot (0x610000) the way an update does,
+      # and check that the old bootloader starts it.
+      - name: Update from the latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*FULL-USB-ONLY.bin' --dir /tmp/stable
+          python3 - /tmp/stable/*FULL-USB-ONLY.bin dist/xbloom-panel-doubleshot-UPDATE-WiFi-or-USB.bin <<'PY'
+          import struct, sys, zlib
+          old, new = open(sys.argv[1], 'rb').read(), open(sys.argv[2], 'rb').read()
+          flash = bytearray(old + b'\xff' * (16 * 1024 * 1024 - len(old)))
+          flash[0x610000:0x610000 + len(new)] = new                    # ota_1, as the update writes it
+          # otadata (0xe000): sequence 2 selects ota_1, as esp_ota_set_boot_partition does.
+          seq = struct.pack('<I', 2)
+          entry = seq + b'\xff' * 20 + struct.pack('<I', 0xFFFFFFFF) + struct.pack('<I', zlib.crc32(seq, 0xFFFFFFFF))
+          flash[0xe000:0x10000] = b'\xff' * 0x2000
+          flash[0xe000:0xe000 + len(entry)] = entry
+          open('flash-update.bin', 'wb').write(flash)
+          PY
+          /tmp/qemu/bin/qemu-system-xtensa -nographic -M esp32s3 -m 8M \
+            -global driver=ssi_psram,property=is_octal,value=true \
+            -global driver=ssi_psram,property=size_mbytes,value=8 \
+            -drive file=flash-update.bin,if=mtd,format=raw -nic user,model=open_eth \
+            -serial file:update.log -monitor none > /dev/null 2>&1 &
+          QEMU=$!
+          for i in $(seq 1 60); do
+            sleep 2
+            grep -aq '\[emu\] emulator build' update.log && break
+            [ "$(grep -acE 'Guru Meditation|abort\(\) was called' update.log)" -ge 1 ] && break
+          done
+          kill $QEMU 2>/dev/null || true
+          grep -aE 'ESP-IDF|Loaded app|partition at offset|\[emu\] emulator build|Guru|abort|E \(|rst:' update.log | head -20
+          # The first slot still holds the stable panel firmware, which never prints "[emu]",
+          # so this line can only come from the build in the second slot. (The release
+          # bootloader logs too little to name the slot itself.)
+          if grep -aq '\[emu\] emulator build' update.log; then
+            echo "### ✅ $TAG panels can update to this build over Wi-Fi" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ❌ The $TAG bootloader did not start this build from the update slot" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::The bootloader of $TAG did not start this build from the second app slot."
+            exit 1
+          fi
 
       - name: Report
         run: |
@@ -90,5 +136,6 @@ jobs:
           path: |
             emulator-out/
             serial.log
+            update.log
             .pio/build/emulator/firmware.elf
           if-no-files-found: warn

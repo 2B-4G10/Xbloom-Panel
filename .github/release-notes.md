@@ -34,6 +34,9 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - With **العربية · وحدات إنجليزية**, some times and dates read backwards (**41:4 ص** for 4:41 AM, **15'03''** for 3 min 15 s). They now read the right way round.
 - In Arabic, words with lam and alef madda, like **مزامنة الآن** (Sync now), showed the two letters apart (**ال آن**). They now join as they should.
 
+### 🔧 Under the hood
+- 🚀 **A newer foundation.** The panel now runs on Espressif's latest base: Arduino core 4.0 on ESP-IDF 6.1 (platform 61.04.00), with the newer Bluetooth library (NimBLE 2.6.0) and newer encryption for your xBloom account and updates. Each update download is checked as before, and panels on older versions update over Wi-Fi as usual.
+
 ### 💡 Good to know
 - The backup lives in your xBloom account as a recipe called **xBloom Panel settings**. The panel hides it; the xBloom app shows it in your recipes. Please don't brew or delete it there.
 - Prayer times follow the Umm al-Qura method used across Saudi Arabia (Fajr at 18.5°, Isha 90 minutes after Maghrib, 120 in Ramadan).
@@ -74,6 +77,9 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 ### 🐞 إصلاحات
 - مع **العربية · وحدات إنجليزية**، كانت بعض الأوقات والتواريخ تظهر معكوسة (**41:4 ص** بدل 4:41 ص، و**15'03''** بدل ٣ دقائق و١٥ ثانية). صارت تظهر بالترتيب الصحيح.
 - كلمات فيها لام وألف ممدودة، مثل **مزامنة الآن**، كانت تظهر بحرفين منفصلين (**ال آن**). صارت تُكتب متصلة كما ينبغي.
+
+### 🔧 تحت الغطاء
+- 🚀 **أساس أحدث.** تعمل الشاشة الآن على أحدث أساس من Espressif: ‏Arduino core 4.0 فوق ESP-IDF 6.1 (المنصة 61.04.00)، مع مكتبة بلوتوث أحدث (NimBLE 2.6.0) وتشفير أحدث لحساب xBloom والتحديثات. كل تحديث يُتحقق منه كما كان، والشاشات على الإصدارات الأقدم تتحدث عبر الواي فاي كالمعتاد.
 
 ### 💡 معلومة مفيدة
 - النسخة الاحتياطية محفوظة في حساب xBloom كوصفة اسمها **xBloom Panel settings**. الشاشة تخفيها، وتطبيق xBloom يعرضها بين وصفاتك. من فضلك لا تحضّرها ولا تحذفها هناك.

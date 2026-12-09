@@ -18,7 +18,7 @@ set -euo pipefail
 REPO_URL="https://github.com/2B-4G10/Xbloom-Panel"
 DIR="${XBP_DIR:-$HOME/Xbloom-Panel}"
 BAUD="${XBP_BAUD:-115200}"
-PIO_PKG="pioarduino==6.1.19"   # the PlatformIO Core the ESP32 platform itself uses (see requirements-build.txt)
+PIO_PKG="pioarduino==6.2.1"   # the PlatformIO Core the ESP32 platform itself uses (see requirements-build.txt)
 ENV_NAME="crowpanel-advance-43"
 PIO_HOME="$HOME/.platformio"
 PENV="$PIO_HOME/penv"
@@ -100,8 +100,6 @@ if [[ "$have" != "$want" ]]; then
   "$PENV/bin/python" -m pip uninstall -y -q platformio 2>/dev/null || true   # stock core, if an older install left it
   "$PENV/bin/python" -m pip install -q --force-reinstall "$PIO_PKG"
 fi
-# starlette newer than pioarduino asks for: security fixes, used only by `pio home` (requirements-build-overrides.txt)
-"$PENV/bin/python" -m pip install -q --upgrade "starlette>=1.3.1" >/dev/null 2>&1 || true
 PIO="$PENV/bin/pio"
 ok "$("$PIO" --version)"
 

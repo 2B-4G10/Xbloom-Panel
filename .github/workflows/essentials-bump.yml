@@ -38,16 +38,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           CUR=$(sed -n 's#^platform = .*/releases/download/\([^/]*\)/platform-espressif32.zip#\1#p' platformio.ini)
-          NEW=$(gh api repos/pioarduino/platform-espressif32/releases/latest --jq .tag_name)
-          echo "Current platform: $CUR · latest release: $NEW"
+          # Newest release on the current major line (61.x: Arduino core 4, ESP-IDF 6). A new
+          # major line needs a port by hand, so it is only reported, never tried here.
+          LINE="${CUR%%.*}"
+          TAGS=$(gh api "repos/pioarduino/platform-espressif32/releases?per_page=100" --jq '.[] | select(.prerelease | not) | .tag_name')
+          NEW=$(grep "^$LINE\." <<<"$TAGS" | sort -V | tail -1)
+          NEWEST=$(sort -V <<<"$TAGS" | tail -1)
+          echo "Current platform: $CUR · newest $LINE.x release: $NEW · newest release: $NEWEST"
+          if [ -n "$NEWEST" ] && [ "${NEWEST%%.*}" != "$LINE" ] && [ "$(printf '%s\n%s\n' "$CUR" "$NEWEST" | sort -V | tail -1)" = "$NEWEST" ]; then
+            echo "::notice::Platform $NEWEST starts a new major line; staying on the $LINE.x line until it is ported by hand."
+          fi
           if [ -z "$CUR" ] || [ -z "$NEW" ] || [ "$CUR" = "$NEW" ] || [ "$(printf '%s\n%s\n' "$CUR" "$NEW" | sort -V | tail -1)" != "$NEW" ]; then
             echo "✓ Platform is current."; echo "bump=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # Porting to a new major platform line (55.x -> 61.x: Arduino core 4) is on hold:
-          # only versions on the current line are tried. Remove this check to allow it again.
-          if [ "${NEW%%.*}" != "${CUR%%.*}" ]; then
-            echo "⏸ $NEW is a new major line; staying on $CUR (porting on hold)."
-            echo "bump=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           # A version that already failed is only retried once platformio.ini changes
           # (for example when the original project updates its libraries).
@@ -62,7 +64,12 @@ jobs:
           if [ -z "$CORE" ]; then echo "::error::Couldn't find the pioarduino core version platform $NEW needs."; exit 1; fi
           echo "Platform $NEW needs pioarduino $CORE."
           sed -i "s#/releases/download/$CUR/platform-espressif32.zip#/releases/download/$NEW/platform-espressif32.zip#" platformio.ini
-          sed -i "s#^pioarduino==.*#pioarduino==$CORE#" requirements-build.txt
+          # Raise the build tool only when the platform needs a newer one than the pinned one.
+          PIN=$(sed -n 's/^pioarduino==//p' requirements-build.txt)
+          if [ "$(printf '%s\n%s\n' "$PIN" "$CORE" | sort -V | tail -1)" != "$PIN" ]; then
+            sed -i "s#^pioarduino==.*#pioarduino==$CORE#" requirements-build.txt
+            sed -i "s#pioarduino==[0-9][0-9.a-z]*#pioarduino==$CORE#" scripts/build-mac.sh scripts/build-windows.ps1
+          fi
           git diff
           { echo "cur=$CUR"; echo "new=$NEW"; echo "core=$CORE"; echo "bump=true"; } >> "$GITHUB_OUTPUT"
 
@@ -81,7 +88,7 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add platformio.ini requirements-build.txt
+          git add platformio.ini requirements-build.txt scripts/build-mac.sh scripts/build-windows.ps1
           git commit -q -m "Update ESP32 platform $CUR → $NEW (pioarduino core $CORE)" \
                         -m "Built successfully before committing. Release notes: https://github.com/pioarduino/platform-espressif32/releases/tag/$NEW"
           git push -q origin HEAD:main || { git pull -q --rebase origin main && git push -q origin HEAD:main; }
@@ -96,7 +103,7 @@ jobs:
           CORE: ${{ steps.check.outputs.core }}
           KEY: ${{ steps.check.outputs.key }}
         run: |
-          git checkout -q -- platformio.ini requirements-build.txt
+          git checkout -q -- platformio.ini requirements-build.txt scripts/build-mac.sh scripts/build-windows.ps1
           echo "$KEY" > "$HOLD"
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

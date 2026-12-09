@@ -1,6 +1,7 @@
 # Build tool for the firmware, used by CI and the installers.
 # pioarduino is the PlatformIO Core fork the ESP32 platform in platformio.ini installs and
-# runs for its nested build. It must be the version that platform declares (same SCons);
-# mixing versions fails with "No module named SCons.Tool.FortranCommon" (6.2.0 does, with
-# platform 55.03.39). Updated together with the platform by .github/workflows/essentials-bump.yml.
-pioarduino==6.1.19
+# runs for its nested build. It must meet the version that platform declares (same SCons);
+# mixing versions fails with "No module named SCons.Tool.FortranCommon" (6.2.0 did, with
+# platform 55.03.39). Platform 61.04.00 asks for >=6.2.0. Raised together with the platform by
+# .github/workflows/essentials-bump.yml (also in scripts/build-mac.sh and scripts/build-windows.ps1).
+pioarduino==6.2.1

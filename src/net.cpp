@@ -15,7 +15,7 @@
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 #include <esp_wifi.h>
-#include <mbedtls/sha256.h>
+#include <psa/crypto.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <ctype.h>
@@ -158,7 +158,7 @@ void finish(esp_http_client_handle_t http) {
   esp_http_client_cleanup(http);
 }
 
-bool fetch_text(const char *url, std::string &out);
+bool fetch_text(const char *url, std::string &out, int *status_out = nullptr);
 
 void check_latest() {
   g_online = net::Online::Checking;
@@ -169,7 +169,7 @@ void check_latest() {
   if (prefs_beta()) {
     // Beta: the newest release of any kind, from the API ("tag_name":"v4.20.003-ds.25").
     std::string reply;
-    if (fetch_text(LATEST_ANY, reply)) {
+    if (fetch_text(LATEST_ANY, reply, &status)) {
       const size_t at = reply.find("\"tag_name\":\"");
       if (at != std::string::npos) {
         const size_t end = reply.find('"', at + 12);
@@ -209,10 +209,11 @@ void check_latest() {
 }
 
 // Fetches a small text file (the release's SHA256SUMS.txt).
-bool fetch_text(const char *url, std::string &out) {
+bool fetch_text(const char *url, std::string &out, int *status_out) {
   int status = 0;
   int64_t length = 0;
   esp_http_client_handle_t http = open_url(url, status, length);
+  if (status_out) *status_out = status;  // shown in the log when an update check fails
   if (!http) return false;
   char chunk[512];
   out.clear();
@@ -257,9 +258,9 @@ void install_latest() {
     finish(http);
     return fail_update("Not enough space for the update");
   }
-  mbedtls_sha256_context sha;
-  mbedtls_sha256_init(&sha);
-  mbedtls_sha256_starts(&sha, 0);
+  psa_crypto_init();
+  psa_hash_operation_t sha = PSA_HASH_OPERATION_INIT;
+  psa_hash_setup(&sha, PSA_ALG_SHA_256);
   static uint8_t buf[4096];
   int64_t done = 0;
   bool ok = true;
@@ -270,7 +271,7 @@ void install_latest() {
       fail_update("Connection lost. Try again");
       break;
     }
-    mbedtls_sha256_update(&sha, buf, n);
+    psa_hash_update(&sha, buf, n);
     if (Update.write(buf, n) != (size_t)n) {
       ok = false;
       fail_update(Update.errorString());
@@ -280,9 +281,9 @@ void install_latest() {
     g_upd_pct = (int)std::min<int64_t>(99, done * 100 / length);
   }
   finish(http);
-  uint8_t digest[32];
-  mbedtls_sha256_finish(&sha, digest);
-  mbedtls_sha256_free(&sha);
+  uint8_t digest[32] = {};
+  size_t digest_len = 0;
+  psa_hash_finish(&sha, digest, sizeof digest, &digest_len);
   if (!ok) return Update.abort();
   char got[65];
   for (int i = 0; i < 32; ++i) snprintf(got + 2 * i, 3, "%02x", digest[i]);
@@ -995,8 +996,10 @@ void set_last_version(const char *v) {
 }
 bool beta() { return prefs.beta; }
 bool beta_password_ok(const char *password) {
-  uint8_t d[32];
-  mbedtls_sha256((const unsigned char *)password, strlen(password), d, 0);
+  uint8_t d[32] = {};
+  size_t d_len = 0;
+  psa_crypto_init();
+  psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t *)password, strlen(password), d, sizeof d, &d_len);
   char hexd[65];
   for (int i = 0; i < 32; ++i) snprintf(hexd + 2 * i, 3, "%02x", d[i]);
   return !strcmp(hexd, BETA_SHA256);

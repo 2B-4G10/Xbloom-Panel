@@ -72,7 +72,8 @@ void start_display() {
   cfg.timings.flags.pclk_active_neg = 1;
   cfg.timings.flags.pclk_idle_high = 1;
   cfg.data_width = 16;
-  cfg.bits_per_pixel = 16;
+  cfg.in_color_format = LCD_COLOR_FMT_RGB565;
+  cfg.out_color_format = LCD_COLOR_FMT_RGB565;
   cfg.num_fbs = 2;
   // Bounce buffers of 10 lines: they sit in internal RAM, which Wi-Fi and TLS also need.
   cfg.bounce_buffer_size_px = LCD_H_RES * 10;
@@ -81,8 +82,10 @@ void start_display() {
   cfg.vsync_gpio_num = GPIO_NUM_41;
   cfg.de_gpio_num = GPIO_NUM_42;
   cfg.pclk_gpio_num = GPIO_NUM_39;
-  cfg.disp_gpio_num = -1;
-  static const int DATA_PINS[16] = {21, 47, 48, 45, 38, 9, 10, 11, 12, 13, 14, 7, 17, 18, 3, 46};  // D0..D15
+  cfg.disp_gpio_num = GPIO_NUM_NC;
+  static const gpio_num_t DATA_PINS[16] = {GPIO_NUM_21, GPIO_NUM_47, GPIO_NUM_48, GPIO_NUM_45, GPIO_NUM_38, GPIO_NUM_9,
+                                          GPIO_NUM_10, GPIO_NUM_11, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_7,
+                                          GPIO_NUM_17, GPIO_NUM_18, GPIO_NUM_3,  GPIO_NUM_46};  // D0..D15
   for (int i = 0; i < 16; ++i) cfg.data_gpio_nums[i] = DATA_PINS[i];
   cfg.flags.fb_in_psram = 1;
   cfg.flags.bb_invalidate_cache = 1;

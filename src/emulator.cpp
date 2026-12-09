@@ -717,7 +717,7 @@ void start_network() {
   eth_phy_config_t phy_cfg = ETH_PHY_DEFAULT_CONFIG();
   phy_cfg.autonego_timeout_ms = 100;
   esp_eth_mac_t *mac = esp_eth_mac_new_openeth(&mac_cfg);
-  esp_eth_phy_t *phy = esp_eth_phy_new_dp83848(&phy_cfg);
+  esp_eth_phy_t *phy = esp_eth_phy_new_generic(&phy_cfg);  // ESP-IDF 6 has no DP83848 driver; QEMU's PHY answers the standard registers
   esp_eth_config_t cfg = ETH_DEFAULT_CONFIG(mac, phy);
   esp_eth_handle_t eth = nullptr;
   if (!mac || !phy || esp_eth_driver_install(&cfg, &eth) != ESP_OK) {
