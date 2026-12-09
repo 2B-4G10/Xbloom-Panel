@@ -125,7 +125,7 @@ esp_err_t grab_location(esp_http_client_event_t *e) {
 }
 
 esp_http_client_handle_t open_url(const char *url, int &status, int64_t &length, http_event_handle_cb on_event = nullptr,
-                                  void *user = nullptr, bool follow = true) {
+                                  void *user = nullptr, bool follow = true, int64_t from = 0) {
   esp_http_client_config_t cfg = {};
   cfg.url = url;
   cfg.timeout_ms = 20000;
@@ -139,6 +139,11 @@ esp_http_client_handle_t open_url(const char *url, int &status, int64_t &length,
   esp_http_client_handle_t http = esp_http_client_init(&cfg);
   if (!http) return nullptr;
   esp_http_client_set_header(http, "User-Agent", "xbloom-panel/" FW_VERSION);
+  if (from > 0) {  // resume a download: the rest of the file only (answered with 206)
+    char range[40];
+    snprintf(range, sizeof range, "bytes=%lld-", (long long)from);
+    esp_http_client_set_header(http, "Range", range);
+  }
   for (int hop = 0; hop < 6; ++hop) {
     if (esp_http_client_open(http, 0) != ESP_OK) break;
     length = esp_http_client_fetch_headers(http);
@@ -245,9 +250,14 @@ void install_latest() {
   if (at == std::string::npos || at < start + 64) return fail_update("The release has no checksum for the update");
   const std::string want = sums.substr(start, 64);
 
+  // GitHub sends the file from its download servers (a redirect). On a real panel the
+  // connection can stall or drop partway through a 5 MB file, so a read that times out
+  // is tried again, and a dropped connection is picked up where it stopped (a Range
+  // request on a fresh redirect) up to a few times before giving up.
+  const std::string file_url = base + UPDATE_FILE;
   int status = 0;
   int64_t length = 0;
-  esp_http_client_handle_t http = open_url((base + UPDATE_FILE).c_str(), status, length);
+  esp_http_client_handle_t http = open_url(file_url.c_str(), status, length);
   if (!http || status != 200 || length <= 0) {
     if (http) finish(http);
     char why[64];
@@ -262,15 +272,35 @@ void install_latest() {
   psa_hash_operation_t sha = PSA_HASH_OPERATION_INIT;
   psa_hash_setup(&sha, PSA_ALG_SHA_256);
   static uint8_t buf[4096];
+  const int64_t total = length;
   int64_t done = 0;
   bool ok = true;
-  while (done < length) {
-    const int n = esp_http_client_read(http, (char *)buf, sizeof buf);
+  int resumes = 0, stalls = 0;
+  constexpr int MAX_RESUMES = 6, MAX_STALLS = 3;
+  while (done < total) {
+    const int n = http ? esp_http_client_read(http, (char *)buf, sizeof buf) : -1;
+    if (n == -ESP_ERR_HTTP_EAGAIN && ++stalls <= MAX_STALLS) continue;  // a slow moment: wait again
     if (n <= 0) {
-      ok = false;
-      fail_update("Connection lost. Try again");
-      break;
+      // The connection dropped: open it again from where it stopped.
+      Serial.printf("[update] connection lost at %lld of %lld bytes (read %d)\n", (long long)done, (long long)total, n);
+      if (http) finish(http);
+      http = nullptr;
+      if (++resumes > MAX_RESUMES) {
+        ok = false;
+        fail_update("Connection lost. Try again");
+        break;
+      }
+      vTaskDelay(pdMS_TO_TICKS(1000 * resumes));
+      int64_t rest = 0;
+      http = open_url(file_url.c_str(), status, rest, nullptr, nullptr, true, done);
+      if (!http || status != 206 || rest != total - done) {
+        Serial.printf("[update] resume failed (status %d, %lld bytes)\n", status, (long long)rest);
+        if (http) finish(http);
+        http = nullptr;
+      }
+      continue;
     }
+    stalls = 0;
     psa_hash_update(&sha, buf, n);
     if (Update.write(buf, n) != (size_t)n) {
       ok = false;
@@ -278,9 +308,10 @@ void install_latest() {
       break;
     }
     done += n;
-    g_upd_pct = (int)std::min<int64_t>(99, done * 100 / length);
+    g_upd_pct = (int)std::min<int64_t>(99, done * 100 / total);
   }
-  finish(http);
+  if (resumes) Serial.printf("[update] download resumed %d time(s)\n", resumes);
+  if (http) finish(http);
   uint8_t digest[32] = {};
   size_t digest_len = 0;
   psa_hash_finish(&sha, digest, sizeof digest, &digest_len);
