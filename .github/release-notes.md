@@ -13,6 +13,8 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 -->
 > [!TIP]
 > **Eight new things to try.** Everything new is off or out of the way until you go looking for it, so your panel looks and works as before.
+>
+> 🆕 **New since the last beta (4.20.003):** brew timers on every recipe, Apple Home and Siri, Alexa, the clock in Arabic, tidier Arabic screens and a newer foundation (Arduino core 4.0).
 
 ### ✨ New
 - 📜 **Brew history, with Brew again.** **Recipes → History** keeps your last 30 brews: when, how many grams, how much water and how long it took. Tap **Brew again** and the recipe loads straight onto the machine, then asks for your cup as usual.
@@ -57,6 +59,8 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 
 > [!TIP]
 > **ثمانية أشياء جديدة لتجربتها.** كل جديد متوقف أو بعيد عن الطريق حتى تبحث عنه، فتبدو شاشتك وتعمل كما كانت.
+>
+> 🆕 **الجديد منذ الإصدار التجريبي السابق (4.20.003):** مؤقتات التحضير في كل وصفة، وApple Home وSiri، وAlexa، والساعة بالعربية، وشاشات عربية أكثر ترتيبًا، وأساس أحدث (Arduino core 4.0).
 
 ### ✨ جديد
 - 📜 **سجل التحضير، مع حضّرها مجددًا.** **الوصفات ← السجل** يحفظ آخر ٣٠ تحضيرًا: متى، وكم غرامًا، وكم ماءً، وكم استغرق. المس **حضّرها مجددًا** فتُحمَّل الوصفة مباشرة على الآلة، ثم تسألك عن كوبك كالمعتاد.
