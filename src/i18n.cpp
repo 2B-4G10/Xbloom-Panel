@@ -318,6 +318,26 @@ Entry table[] = {
   {"pause must be 0-59 s", "الانتظار يجب أن يكون بين 0 و 59 s"},
   {"no water", "لا يوجد ماء"},
   {"ratio must be 1:5 - 1:25", "النسبة يجب أن تكون بين 1:5 و 1:25"},
+
+  // Brew timer
+  {"Timer", "المؤقت"},
+  {"Brew at a set time", "التحضير في وقت محدد"},
+  {"Starts %s", "يبدأ %s"},
+  {"in %ld h %ld min", "بعد %ld س و%ld د"},
+  {"in %ld min", "بعد %ld د"},
+  {"in under a minute", "خلال أقل من دقيقة"},
+  {"Put the beans in and your cup on the scale. At this time the panel loads the recipe and brews it by itself.",
+   "ضع الحبوب وضع كوبك على الميزان. في هذا الوقت تحمّل الشاشة الوصفة وتحضّرها تلقائيًا."},
+  {"Put the beans in and your cup on the scale. One timer at a time: this one replaces %s.",
+   "ضع الحبوب وضع كوبك على الميزان. مؤقت واحد في كل مرة: هذا يحل محل %s."},
+  {"Turn off", "إيقاف"},
+  {"Set timer", "ضبط المؤقت"},
+  {"Timer turned off", "أُوقف المؤقت"},
+  {"Brews at %s, %s.", "التحضير الساعة %s، %s."},
+  {"Brews at %s, %s. The other timer is off.", "التحضير الساعة %s، %s. أُوقف المؤقت الآخر."},
+  {"The panel needs the time first: connect it to Wi-Fi", "تحتاج الشاشة إلى الوقت أولًا: صِلها بالواي فاي"},
+  {"%s didn't brew at %s: the xBloom wasn't connected.", "لم تُحضَّر %s الساعة %s: لم تكن xBloom متصلة."},
+  {"%s didn't brew: it's no longer on the panel.", "لم تُحضَّر %s: لم تعد موجودة على الشاشة."},
 };
 // clang-format on
 

@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "ble_link.h"
+#include "brew_timer.h"
 #include "cloud.h"
 #include "dotfx.h"
 #include "emoji.h"
@@ -80,7 +81,7 @@ lv_obj_t *home_name, *home_chev, *home_status, *home_spin, *home_dot, *fav_row;
 lv_obj_t *seg_pill, *seg_lbl[4], *rec_list;
 int seg = 0;  // Recipes tab: 0 Created, 1 Shared, 2 Starter, 3 History
 std::vector<history::Brew> brews;  // brew history, newest first
-lv_obj_t *sb_bt, *sb_wifi, *sb_clock;
+lv_obj_t *sb_bt, *sb_wifi, *sb_clock, *sb_timer, *sb_timer_lbl;  // sb_timer: bell and time while a brew timer is set
 lv_obj_t *d_stats[3][2], *d_stat_unit[3], *d_start, *d_start_icon, *d_start_lbl, *d_stop, *modal;
 struct Col {  // one pour's bar on the recipe screen
   lv_obj_t *bar, *fill;
@@ -106,6 +107,8 @@ void open_account(lv_event_t * = nullptr);
 void toggle_favorite(uint32_t uid);
 void build_detail();
 void refresh_detail();
+void build_timer_button();
+void refresh_timer_button();
 void refit(lv_obj_t *l);
 
 // ============================================================================
@@ -679,6 +682,14 @@ void build_status_bar() {
   sb_wifi = text(sb_bar, LV_SYMBOL_WIFI, &lv_font_montserrat_16, hex(MUTED));
   lv_obj_align_to(sb_wifi, sb_bt, LV_ALIGN_OUT_LEFT_MID, -14, 0);
   show(sb_wifi, false);  // appears once a network is set up
+  sb_timer = bare(sb_bar, 0, 0, LV_SIZE_CONTENT, SB);  // right of the clock
+  lv_obj_align(sb_timer, LV_ALIGN_LEFT_MID, W / 2 + 48, 2);
+  lv_obj_set_flex_flow(sb_timer, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(sb_timer, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(sb_timer, 6, 0);
+  text(sb_timer, LV_SYMBOL_BELL, &lv_font_montserrat_14, hex(SUB));
+  sb_timer_lbl = text(sb_timer, "", &inter_16, hex(SUB));
+  show(sb_timer, false);
 }
 
 // ============================================================================
@@ -2329,11 +2340,13 @@ void build_detail() {
   });
   pressable(heart_hit);
 
+  build_timer_button();
   build_recipe_card(*p);
   build_stats_box(p->color);
   build_brew_buttons(p->color);
   build_pours_chart(*p);
   refresh_detail();
+  refresh_timer_button();
 }
 
 // One box of the stats row: number and smaller unit centred together on one
@@ -2426,6 +2439,7 @@ void refresh_detail() {
 
 // Start: load the recipe (then "Place your cup" starts it); while brewing it pauses
 // and resumes.
+bool load_recipe(const PanelRecipe &p);
 void on_start(lv_event_t *) {
   if (link != LinkState::Connected) return show_toast("Not connected to the xBloom");
   if (active == cur) {
@@ -2435,20 +2449,348 @@ void on_start(lv_event_t *) {
     return;
   }
   if (flow != Flow::Idle) return show_toast("Another recipe is on the machine");
-  const PanelRecipe *p = find(cur);
-  if (!p) return;
-  if (const char *problem = xb::validate(p->r)) return show_toast(problem);
+  if (const PanelRecipe *p = find(cur)) load_recipe(*p);
+}
+
+// Sends a recipe to the machine (the brew itself starts from "Place your cup").
+bool load_recipe(const PanelRecipe &p) {
+  if (const char *problem = xb::validate(p.r)) {
+    show_toast(problem);
+    return false;
+  }
   BleCmd load_cmd;
   load_cmd.type = BleCmdType::Load;
-  load_cmd.recipe = p->r;
-  active_copy = p->r;
-  if (!ble_link::post(load_cmd)) return;
-  active = cur;
+  load_cmd.recipe = p.r;
+  active_copy = p.r;
+  if (!ble_link::post(load_cmd)) return false;
+  active = p.uid;
   flow = Flow::Loading;
   refresh_detail();
+  return true;
 }
 
 void on_stop(lv_event_t *) { post(BleCmdType::Stop); }
+
+// ============================================================================
+// Brew timer: any recipe can be set to start by itself at a time of day. Beans in
+// and cup on the scale the night before; at the time the panel loads the recipe
+// and starts it, with no "Place your cup" question. One timer at a time, saved in
+// /brew_timer.json so a restart or power cut keeps it (brew_timer.h).
+// ============================================================================
+const char *const TIMER_FILE = "/brew_timer.json";
+brew_timer::Timer btimer;     // the timer set; at == 0: none
+bool timer_go = false;        // the recipe loading now was started by the timer: brew without asking
+lv_obj_t *d_timer, *d_timer_lbl;           // the recipe screen's timer button
+extern lv_obj_t *cf_layer;
+lv_obj_t *tm_layer, *tm_name, *tm_until, *tm_note, *tm_hour, *tm_min, *tm_ampm, *tm_left_lbl;
+
+void save_timer() {
+  if (!storage::write(TIMER_FILE, brew_timer::to_json(btimer))) Serial.println("[timer] save failed");
+}
+void load_timer() {
+  std::string file;
+  if (storage::read(TIMER_FILE, file)) brew_timer::from_json(file.data(), file.size(), btimer);
+}
+
+// The timer's recipe: by account id, then by panel id, then by name.
+PanelRecipe *timer_recipe() {
+  if (!btimer.at) return nullptr;
+  if (btimer.id[0])
+    for (PanelRecipe &p : lib)
+      if (!strcmp(p.id, btimer.id)) return &p;
+  if (PanelRecipe *p = find(btimer.uid))
+    if (!strcmp(p->r.name, btimer.name)) return p;
+  for (PanelRecipe &p : lib)
+    if (!strcmp(p.r.name, btimer.name)) return &p;
+  return nullptr;
+}
+bool timer_is_for(const PanelRecipe &p) { return btimer.at && timer_recipe() == &p; }
+
+// "6:30 AM" for an epoch time, on the panel's clock.
+void timer_clock(int64_t at, char *out, size_t n) {
+  const time_t t = (time_t)(at + brew_timer::TZ_OFFSET);
+  struct tm local;
+  gmtime_r(&t, &local);
+  char hm[12];
+  format_clock(local, hm, sizeof hm);
+  snprintf(out, n, "%s %s", hm, local.tm_hour < 12 ? tr("AM") : tr("PM"));
+}
+
+// "in 8 h 30 min", "in 25 min"
+void timer_until(int64_t at, char *out, size_t n) {
+  const long mins = (long)((at - (int64_t)time(nullptr) + 59) / 60);
+  if (mins >= 60) snprintf(out, n, tr("in %ld h %ld min"), mins / 60, mins % 60);
+  else if (mins >= 1) snprintf(out, n, tr("in %ld min"), mins);
+  else strlcpy(out, tr("in under a minute"), n);
+}
+
+void clear_timer() {
+  btimer = brew_timer::Timer();
+  save_timer();
+}
+
+void refresh_timer_badges();
+
+// ---- the recipe screen's button: a clock, or the clock and its time when set -------
+lv_obj_t *clock_glyph(lv_obj_t *parent, lv_color_t color) {
+  lv_obj_t *icon = group(parent, 0, 0, 22, 22);
+  lv_obj_center(ring(icon, 22, 3, color));
+  lv_obj_set_style_bg_color(box(icon, 10, 5, 2, 7, 0, 1), color, 0);   // hour hand, to 12
+  lv_obj_set_style_bg_color(box(icon, 10, 10, 6, 2, 0, 1), color, 0);  // minute hand, to 3
+  return icon;
+}
+
+void open_timer_sheet(lv_event_t *);
+
+void build_timer_button() {
+  d_timer = box(scr_detail, 0, 0, LV_SIZE_CONTENT, 44, 0x2C2C2E, 22);
+  lv_obj_align(d_timer, LV_ALIGN_TOP_RIGHT, -(M + 52 + 8 + 52 + 8), SB + 4);
+  lv_obj_set_style_pad_hor(d_timer, 12, 0);
+  lv_obj_set_flex_flow(d_timer, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(d_timer, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(d_timer, 8, 0);
+  clock_glyph(d_timer, hex(TEXT));
+  d_timer_lbl = text(d_timer, "", &inter_16, hex(TEXT));
+  on_click(d_timer, open_timer_sheet);
+  pressable(d_timer);
+}
+
+// The button's colour and text: the recipe's own colour and "6:30 AM · in 8 h 30 min" when set.
+void refresh_timer_button() {
+  const PanelRecipe *p = find(cur);
+  if (!scr_detail || !d_timer || !p) return;
+  const bool on = timer_is_for(*p);
+  if (on) {
+    char at[16], until[32], line[64];
+    timer_clock(btimer.at, at, sizeof at);
+    timer_until(btimer.at, until, sizeof until);
+    snprintf(line, sizeof line, "%s  \xC2\xB7  %s", at, until);
+    set_text(d_timer_lbl, line);
+  } else {
+    set_text(d_timer_lbl, "Timer");
+  }
+  lv_obj_set_style_bg_color(d_timer, on ? hex(p->color) : hex(0x2C2C2E), 0);
+  const lv_color_t ink = on ? hex(0x1A1A1A) : hex(TEXT);
+  set_text_color(d_timer_lbl, ink, 0);
+  lv_obj_t *glyph = lv_obj_get_child(d_timer, 0);
+  for (uint32_t i = 0, n = lv_obj_get_child_count(glyph); i < n; ++i) {
+    lv_obj_t *part = lv_obj_get_child(glyph, i);
+    if (lv_obj_check_type(part, &lv_arc_class)) lv_obj_set_style_arc_color(part, ink, LV_PART_INDICATOR);
+    else lv_obj_set_style_bg_color(part, ink, 0);
+  }
+}
+
+// ---- the sheet: hour, minute and AM / PM wheels, Set and Turn off ---------------
+lv_obj_t *wheel(lv_obj_t *parent, const char *options, int x, int w, lv_roller_mode_t mode) {
+  lv_obj_t *r = lv_roller_create(parent);
+  lv_roller_set_options(r, options, mode);
+  lv_roller_set_visible_row_count(r, 3);
+  lv_obj_set_width(r, w);
+  lv_obj_set_pos(r, x, 0);
+  lv_obj_set_style_bg_color(r, hex(0x2C2C2E), 0);
+  lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(r, 0, 0);
+  lv_obj_set_style_radius(r, 14, 0);
+  lv_obj_set_style_text_font(r, &inter_26b, 0);
+  lv_obj_set_style_text_color(r, hex(MUTED), 0);
+  lv_obj_set_style_text_align(r, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_line_space(r, 18, 0);
+  lv_obj_set_style_bg_color(r, hex(0x48484A), LV_PART_SELECTED);
+  lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_PART_SELECTED);
+  lv_obj_set_style_text_color(r, hex(TEXT), LV_PART_SELECTED);
+  lv_obj_set_style_text_font(r, &inter_26b, LV_PART_SELECTED);
+  return r;
+}
+
+// The time on the wheels, as hour (0-23) and minute.
+void wheel_time(int &hour, int &minute) {
+  hour = (int)lv_roller_get_selected(tm_hour) + 1;  // 1..12
+  if (hour == 12) hour = 0;
+  if (lv_roller_get_selected(tm_ampm) == 1) hour += 12;
+  minute = (int)lv_roller_get_selected(tm_min) * 5;
+}
+
+void refresh_timer_sheet(lv_event_t * = nullptr) {
+  int h, m;
+  wheel_time(h, m);
+  char until[32], line[64];
+  timer_until(brew_timer::next_at(time(nullptr), h, m), until, sizeof until);
+  snprintf(line, sizeof line, tr("Starts %s"), until);
+  set_text(tm_until, line);
+}
+
+void close_timer_sheet() { show(tm_layer, false); }
+
+void build_timer_sheet() {
+  tm_layer = bare(lv_layer_top(), 0, 0, W, H);  // a dark veil over everything
+  lv_obj_set_style_bg_color(tm_layer, hex(0x000000), 0);
+  lv_obj_set_style_bg_opa(tm_layer, LV_OPA_70, 0);
+  lv_obj_add_flag(tm_layer, LV_OBJ_FLAG_CLICKABLE);
+  const int dw = 640, dh = 400, pad = 28, bw = (dw - 2 * pad - G) / 2, bh = 56, by = dh - pad - bh;
+  lv_obj_t *dialog = box(tm_layer, 0, 0, dw, dh, 0x1C1C1E, 24);
+  lv_obj_center(dialog);
+  lv_obj_set_pos(text(dialog, "Brew at a set time", &inter_26b, hex(TEXT)), pad, pad);
+  tm_name = text(dialog, "", &inter_16, hex(SUB));
+  lv_label_set_long_mode(tm_name, LV_LABEL_LONG_DOT);
+  lv_obj_set_style_text_align(tm_name, LV_TEXT_ALIGN_LEFT, 0);
+  lv_obj_set_width(tm_name, dw - 2 * pad);
+  lv_obj_set_pos(tm_name, pad, pad + 40);
+
+  // Wheels on the left (always hour : minute, left to right), how it works on the right.
+  const int wy = pad + 76, wh = 168;
+  lv_obj_t *wheels = group(dialog, pad, wy, 300, wh);  // moves to the right in Arabic; its insides don't
+  lv_obj_set_style_base_dir(wheels, LV_BASE_DIR_LTR, 0);
+  static std::string minutes;
+  if (minutes.empty())
+    for (int m = 0; m < 60; m += 5) {
+      char s[4];
+      snprintf(s, sizeof s, "%02d", m);
+      if (!minutes.empty()) minutes += "\n";
+      minutes += s;
+    }
+  tm_hour = wheel(wheels, "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12", 0, 84, LV_ROLLER_MODE_INFINITE);
+  lv_obj_t *colon = text(wheels, ":", &inter_34b, hex(TEXT));
+  lv_obj_set_pos(colon, 90, 60);
+  tm_min = wheel(wheels, minutes.c_str(), 108, 84, LV_ROLLER_MODE_INFINITE);
+  static std::string ampm;
+  ampm = std::string(tr("AM")) + "\n" + tr("PM");
+  tm_ampm = wheel(wheels, ampm.c_str(), 204, 92, LV_ROLLER_MODE_NORMAL);
+  lv_obj_add_flag(colon, RTL_KEEP);
+  for (lv_obj_t *r : {tm_hour, tm_min, tm_ampm}) {
+    lv_obj_add_flag(r, RTL_KEEP);
+    lv_obj_set_height(r, wh);
+    lv_obj_add_event_cb(r, refresh_timer_sheet, LV_EVENT_VALUE_CHANGED, nullptr);
+  }
+
+  const int tx = pad + 300 + 24, tw = dw - pad - tx;
+  tm_until = text(dialog, "", &inter_20b, hex(TEXT));
+  lv_obj_set_width(tm_until, tw);
+  lv_obj_set_pos(tm_until, tx, wy + 4);
+  tm_note = text(dialog,
+                 "Put the beans in and your cup on the scale. At this time the panel loads the recipe and "
+                 "brews it by itself.",
+                 &inter_16, hex(SUB));
+  lv_label_set_long_mode(tm_note, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_line_space(tm_note, 4, 0);
+  lv_obj_set_width(tm_note, tw);
+  lv_obj_set_pos(tm_note, tx, wy + 40);
+
+  lv_obj_t *left = pill(dialog, pad, by, bw, bh, "Cancel", 0x2C2C2E, TEXT, [](lv_event_t *) {
+    const PanelRecipe *p = find(cur);
+    if (p && timer_is_for(*p)) {  // "Turn off"
+      clear_timer();
+      show_toast("Timer turned off");
+      refresh_timer_badges();
+    }
+    close_timer_sheet();
+  });
+  tm_left_lbl = lv_obj_get_child(left, 0);
+  pill(dialog, pad + bw + G, by, bw, bh, "Set timer", 0xFFFFFF, 0x000000, [](lv_event_t *) {
+    const PanelRecipe *p = find(cur);
+    if (!p) return close_timer_sheet();
+    int h, m;
+    wheel_time(h, m);
+    const bool replaced = btimer.at && !timer_is_for(*p);
+    btimer = brew_timer::Timer();
+    btimer.at = brew_timer::next_at(time(nullptr), h, m);
+    btimer.uid = p->uid;
+    strlcpy(btimer.id, p->id, sizeof btimer.id);
+    strlcpy(btimer.name, p->r.name, sizeof btimer.name);
+    btimer.color = p->color;
+    save_timer();
+    close_timer_sheet();
+    refresh_timer_badges();
+    char at[16], until[32], msg[128];
+    timer_clock(btimer.at, at, sizeof at);
+    timer_until(btimer.at, until, sizeof until);
+    snprintf(msg, sizeof msg, tr(replaced ? "Brews at %s, %s. The other timer is off." : "Brews at %s, %s."), at, until);
+    show_toast(msg);
+  });
+  show(tm_layer, false);
+}
+
+void open_timer_sheet(lv_event_t *) {
+  const PanelRecipe *p = find(cur);
+  if (!p) return;
+  if (!net::time_valid()) return show_toast("The panel needs the time first: connect it to Wi-Fi");
+  if (const char *problem = xb::validate(p->r)) return show_toast(problem);
+  const bool mine = timer_is_for(*p);
+  // The wheels start on this recipe's timer, else the last time set, else 6:30 AM.
+  int h = 6, m = 30;
+  if (btimer.at) {
+    const time_t t = (time_t)(btimer.at + brew_timer::TZ_OFFSET);
+    struct tm local;
+    gmtime_r(&t, &local);
+    h = local.tm_hour;
+    m = local.tm_min;
+  }
+  lv_roller_set_selected(tm_hour, (uint32_t)((h % 12 ? h % 12 : 12) - 1), LV_ANIM_OFF);
+  lv_roller_set_selected(tm_min, (uint32_t)(m / 5), LV_ANIM_OFF);
+  lv_roller_set_selected(tm_ampm, h < 12 ? 0 : 1, LV_ANIM_OFF);
+  set_text(tm_name, p->r.name);
+  set_text(tm_left_lbl, mine ? "Turn off" : "Cancel");
+  if (btimer.at && !mine) {
+    char note[192];
+    snprintf(note, sizeof note,
+             tr("Put the beans in and your cup on the scale. One timer at a time: this one replaces %s."),
+             btimer.name);
+    set_text(tm_note, note);
+  } else {
+    set_text(tm_note,
+             "Put the beans in and your cup on the scale. At this time the panel loads the recipe and brews it by "
+             "itself.");
+  }
+  refresh_timer_sheet();
+  lv_obj_move_foreground(tm_layer);
+  show(tm_layer, true);
+}
+
+// Status bar bell and time, and the recipe screen's button.
+void refresh_timer_badges() {
+  if (btimer.at) {
+    char at[16];
+    timer_clock(btimer.at, at, sizeof at);
+    set_text(sb_timer_lbl, at);
+  }
+  show(sb_timer, btimer.at != 0);
+  if (lv_screen_active() == scr_detail) refresh_timer_button();
+}
+
+// Five times a second: start the brew when its time comes.
+bool load_recipe(const PanelRecipe &p);
+void timer_tick() {
+  if (!btimer.at || !net::time_valid()) return;
+  const brew_timer::Due due = brew_timer::due(btimer, (int64_t)time(nullptr));
+  if (due == brew_timer::Due::Not) return;
+  char msg[160];
+  if (due == brew_timer::Due::Missed) {  // the panel was off, or the machine out of reach, all along
+    char at[16];
+    timer_clock(btimer.at, at, sizeof at);
+    snprintf(msg, sizeof msg, tr("%s didn't brew at %s: the xBloom wasn't connected."), btimer.name, at);
+    clear_timer();
+    refresh_timer_badges();
+    wake_req = true;
+    return show_toast(msg);
+  }
+  // Wait (up to brew_timer::GRACE) for the machine to be connected and free.
+  if (link != LinkState::Connected || flow != Flow::Idle || grinding || pouring) return;
+  if (net::update_state() == net::Upd::Receiving) return;
+  PanelRecipe *p = timer_recipe();
+  if (!p) {
+    snprintf(msg, sizeof msg, tr("%s didn't brew: it's no longer on the panel."), btimer.name);
+    clear_timer();
+    refresh_timer_badges();
+    return show_toast(msg);
+  }
+  const uint32_t uid = p->uid;
+  clear_timer();
+  wake_req = true;
+  close_timer_sheet();
+  show(cf_layer, false);
+  open_recipe(uid, Anim::None);
+  refresh_timer_badges();
+  timer_go = load_recipe(*find(uid));
+}
 
 // ============================================================================
 // Grinder: grind size and speed cards, and a big start / stop button
@@ -2834,6 +3176,10 @@ void store_recipe(PanelRecipe p) {
 void delete_recipe(uint32_t uid) {
   for (auto it = lib.begin(); it != lib.end(); ++it)
     if (it->uid == uid) {
+      if (timer_is_for(*it)) {
+        clear_timer();
+        refresh_timer_badges();
+      }
       if (it->id[0] && cloud::state() == cloud::Acct::SignedIn) cloud::remove(it->id);
       lib.erase(it);
       break;
@@ -3451,6 +3797,7 @@ void set_link(LinkState s, const char *name) {
   }
   set_text_color(sb_bt, hex(up ? TEXT : MUTED), 0);
   if (!up) {  // whatever the machine was doing is over
+    timer_go = false;
     if (flow != Flow::Idle) {
       flow = Flow::Idle;
       active = 0;
@@ -3535,6 +3882,7 @@ bool brewing_activity(int a) { return a == 34 || a == 30 || a == 35 || a == 16; 
 
 void on_command_failed(BleCmdType t, const char *why) {
   show_toast(why[0] ? why : "Command failed");
+  if (t == BleCmdType::Load) timer_go = false;
   switch (t) {
     case BleCmdType::Load: brew_ended(); break;
     case BleCmdType::Execute: flow = Flow::Loaded; break;
@@ -3551,7 +3899,11 @@ void on_command_failed(BleCmdType t, const char *why) {
 }
 
 void on_command_done(BleCmdType t) {
-  if (t == BleCmdType::Load) {  // loaded: ask for the cup
+  if (t == BleCmdType::Load && timer_go) {  // loaded by the brew timer: the cup is already there
+    timer_go = false;
+    flow = Flow::Starting;
+    post(BleCmdType::Execute);
+  } else if (t == BleCmdType::Load) {  // loaded: ask for the cup
     flow = Flow::Loaded;
     if (lv_screen_active() == scr_detail && cur == active) show(modal, true);
   } else if (t == BleCmdType::Execute) {
@@ -3682,6 +4034,8 @@ void refresh_periodic() {
   fmt_time(t, sizeof t, sw_elapsed + (sw_running ? millis() - sw_start : 0));
   set_text(sc_timer, t);
   if (lv_screen_active() == scr_detail && active == cur) refresh_detail();
+  timer_tick();
+  if (lv_screen_active() == scr_detail) refresh_timer_button();
   update_brew_scene();
   check_idle_home();
   refresh_net();
@@ -3732,6 +4086,7 @@ void begin() {
   storage::begin();
   load_lib();
   load_history();
+  load_timer();
   build_home_screen();
   build_grinder();
   build_brewer();
@@ -3745,6 +4100,7 @@ void begin() {
   build_store();
   build_status_bar();
   build_modal();
+  build_timer_sheet();
   build_confirm();
   build_update_prompt();
   build_whats_new();
@@ -3759,6 +4115,7 @@ void begin() {
     scr_splash = nullptr;
   }
   set_link(LinkState::Scanning, nullptr);
+  refresh_timer_badges();
 }
 
 void tick() {
@@ -3894,6 +4251,19 @@ void sim_show(int which, int recipe) {
     case 37: lv_screen_load(scr_home); open_crash_prompt(); break;
     case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;
     case 40: lv_screen_load(scr_home); open_wifi_qr(nullptr); break;
+    case 42: open_recipe(uid, Anim::None); open_timer_sheet(nullptr); break;  // the brew timer's wheels
+    case 43: {  // a timer set: the recipe screen's button and the status bar
+      close_timer_sheet();
+      const PanelRecipe &p = lib[recipe];
+      btimer = brew_timer::Timer();
+      btimer.at = brew_timer::next_at(time(nullptr), 6, 30);
+      btimer.uid = p.uid;
+      strlcpy(btimer.name, p.r.name, sizeof btimer.name);
+      open_recipe(uid, Anim::None);
+      refresh_timer_badges();
+      break;
+    }
+    case 44: btimer.at = time(nullptr) - 1; timer_tick(); break;  // its time comes
     case 41: {  // the account screen with a settings backup
       PanelRecipe b;
       backup::Settings st = current_settings();
