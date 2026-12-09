@@ -134,7 +134,7 @@ int main(int argc, char **argv) {
   }
   if (argc > 1 && !strcmp(argv[1], "homekit")) {  // SIM_HOMEKIT=off|wait|added, see homekit_stub.cpp
     ui::sim_show(9, 0); run(800); save("hk_settings.ppm");
-    ui::sim_show(42, 0); run(800); save("hk_screen.ppm");
+    ui::sim_show(50, 0); run(800); save("hk_screen.ppm");
     return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "settings")) {

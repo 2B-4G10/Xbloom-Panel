@@ -415,10 +415,10 @@ Entry table[] = {
    "Coffee ready: opens when it's done\n"
    "A switch for each favorite\n"
    "Siri: \"Turn on Brew coffee\"",
-   "Brew coffee: آخر وصفة حضّرتها\n"
-   "Coffee ready: يُفتح عندما تجهز القهوة\n"
+   "مفتاح Brew coffee يحضّر آخر وصفة\n"
+   "حسّاس Coffee ready يُفتح عندما تجهز القهوة\n"
    "مفتاح لكل وصفة مفضلة\n"
-   "Siri: \"Turn on Brew coffee\""},
+   "مع Siri قل Turn on Brew coffee"},
   {"In the Home app: + then Add Accessory, and scan the code with your iPhone.",
    "في تطبيق المنزل: + ثم إضافة ملحق، وامسح الرمز بالآيفون."},
   {"Turn on Apple Home to see the code for adding the panel to the Home app.",

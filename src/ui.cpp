@@ -4207,7 +4207,7 @@ void refresh_homekit() {
   if (on) {
     const char *payload = homekit::setup_payload();
     lv_qrcode_update(hk_qr, payload, strlen(payload));
-    set_text(hk_code, homekit::setup_code());
+    lv_label_set_text(hk_code, homekit::setup_code());  // Western digits always: it is typed on an iPhone
   }
 }
 
@@ -4261,6 +4261,7 @@ void build_homekit() {
   lv_obj_center(hk_qr);
   hk_code = text(code_card, "", &inter_34b, hex(TEXT));
   lv_obj_add_flag(hk_code, RTL_KEEP);
+  lv_obj_set_style_base_dir(hk_code, LV_BASE_DIR_LTR, 0);  // "481-27-395" in this order in Arabic too
   lv_obj_align(hk_code, LV_ALIGN_TOP_MID, 0, 228);
   hk_hint = text(code_card, "In the Home app: + then Add Accessory, and scan the code with your iPhone.",
                  &inter_16, hex(SUB));
@@ -4691,7 +4692,7 @@ void sim_show(int which, int recipe) {
     case 36: lv_screen_load(scr_home); open_whats_new(); break;
     case 37: lv_screen_load(scr_home); open_crash_prompt(); break;
     case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;
-    case 42: lv_screen_load(scr_home); set_tab(2); open_homekit(nullptr); break;  // Apple Home
+    case 50: lv_screen_load(scr_home); set_tab(2); open_homekit(nullptr); break;  // Apple Home
     case 40: lv_screen_load(scr_home); open_wifi_qr(nullptr); break;
     case 42: open_recipe(uid, Anim::None); open_timer_sheet(nullptr); break;  // the brew timer's wheels
     case 43: {  // two timers set: the list, the recipe screen's button and the status bar
