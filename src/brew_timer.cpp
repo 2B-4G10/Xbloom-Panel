@@ -13,6 +13,12 @@ int64_t next_at(int64_t now, int hour, int minute) {
   return at;
 }
 
+int64_t next_day(const Timer &t, int64_t now) {
+  int64_t at = t.at;
+  if (at <= now) at += ((now - at) / 86400 + 1) * 86400;
+  return at;
+}
+
 Due due(const Timer &t, int64_t now) {
   if (!t.at || now < t.at) return Due::Not;
   return now <= t.at + GRACE ? Due::Now : Due::Missed;
@@ -26,6 +32,7 @@ std::string to_json(const Timer &t) {
   if (t.id[0]) doc["id"] = t.id;
   doc["n"] = t.name;
   doc["col"] = t.color;
+  if (t.daily) doc["daily"] = true;
   std::string out;
   serializeJson(doc, out);
   return out;
@@ -40,6 +47,7 @@ bool from_json(const char *json, size_t len, Timer &out) {
   strlcpy(t.id, doc["id"] | "", sizeof t.id);
   strlcpy(t.name, doc["n"] | "", sizeof t.name);
   t.color = doc["col"] | 0u;
+  t.daily = doc["daily"] | false;
   out = t;
   return true;
 }

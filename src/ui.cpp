@@ -2500,7 +2500,7 @@ brew_timer::Timer btimer;     // the timer set; at == 0: none
 bool timer_go = false;        // the recipe loading now was started by the timer: brew without asking
 lv_obj_t *d_timer, *d_timer_lbl;           // the recipe screen's timer button
 extern lv_obj_t *cf_layer;
-lv_obj_t *tm_layer, *tm_name, *tm_until, *tm_note, *tm_hour, *tm_min, *tm_ampm, *tm_left_lbl;
+lv_obj_t *tm_layer, *tm_name, *tm_until, *tm_note, *tm_hour, *tm_min, *tm_ampm, *tm_left_lbl, *tm_daily;
 
 void save_timer() {
   if (!storage::write(TIMER_FILE, brew_timer::to_json(btimer))) Serial.println("[timer] save failed");
@@ -2582,7 +2582,7 @@ void refresh_timer_button() {
     char at[16], until[32], line[64];
     timer_clock(btimer.at, at, sizeof at);
     timer_until(btimer.at, until, sizeof until);
-    snprintf(line, sizeof line, "%s  \xC2\xB7  %s", at, until);
+    snprintf(line, sizeof line, btimer.daily ? tr("%s every day  \xC2\xB7  %s") : "%s  \xC2\xB7  %s", at, until);
     set_text(d_timer_lbl, line);
   } else {
     set_text(d_timer_lbl, "Timer");
@@ -2644,7 +2644,7 @@ void build_timer_sheet() {
   lv_obj_set_style_bg_color(tm_layer, hex(0x000000), 0);
   lv_obj_set_style_bg_opa(tm_layer, LV_OPA_70, 0);
   lv_obj_add_flag(tm_layer, LV_OBJ_FLAG_CLICKABLE);
-  const int dw = 640, dh = 400, pad = 28, bw = (dw - 2 * pad - G) / 2, bh = 56, by = dh - pad - bh;
+  const int dw = 640, dh = 444, pad = 28, bw = (dw - 2 * pad - G) / 2, bh = 56, by = dh - pad - bh;
   lv_obj_t *dialog = box(tm_layer, 0, 0, dw, dh, 0x1C1C1E, 24);
   lv_obj_center(dialog);
   lv_obj_set_pos(text(dialog, "Brew at a set time", &inter_26b, hex(TEXT)), pad, pad);
@@ -2699,6 +2699,12 @@ void build_timer_sheet() {
   lv_obj_set_width(tm_note, tw);
   lv_obj_set_pos(tm_note, tx, wy + 40);
 
+  // Every day: the same time each morning until turned off.
+  lv_obj_t *daily = box(dialog, pad, wy + wh + 16, dw - 2 * pad, 52, 0x2C2C2E, 14);
+  lv_obj_t *daily_lbl = text(daily, "Every day", &inter_20, hex(TEXT));
+  lv_obj_align(daily_lbl, LV_ALIGN_LEFT_MID, 16, 0);
+  tm_daily = toggle(daily, false, [](lv_event_t *) {});
+
   lv_obj_t *left = pill(dialog, pad, by, bw, bh, "Cancel", 0x2C2C2E, TEXT, [](lv_event_t *) {
     const PanelRecipe *p = find(cur);
     if (p && timer_is_for(*p)) {  // "Turn off"
@@ -2721,13 +2727,18 @@ void build_timer_sheet() {
     strlcpy(btimer.id, p->id, sizeof btimer.id);
     strlcpy(btimer.name, p->r.name, sizeof btimer.name);
     btimer.color = p->color;
+    btimer.daily = lv_obj_has_state(tm_daily, LV_STATE_CHECKED);
     save_timer();
     close_timer_sheet();
     refresh_timer_badges();
     char at[16], until[32], msg[128];
     timer_clock(btimer.at, at, sizeof at);
     timer_until(btimer.at, until, sizeof until);
-    snprintf(msg, sizeof msg, tr(replaced ? "Brews at %s, %s. The other timer is off." : "Brews at %s, %s."), at, until);
+    snprintf(msg, sizeof msg,
+             tr(replaced          ? "Brews at %s, %s. The other timer is off."
+                : btimer.daily    ? "Brews every day at %s, next %s."
+                                  : "Brews at %s, %s."),
+             at, until);
     show_toast(msg);
   });
   show(tm_layer, false);
@@ -2751,6 +2762,8 @@ void open_timer_sheet(lv_event_t *) {
   lv_roller_set_selected(tm_hour, (uint32_t)((h % 12 ? h % 12 : 12) - 1), LV_ANIM_OFF);
   lv_roller_set_selected(tm_min, (uint32_t)(m / 5), LV_ANIM_OFF);
   lv_roller_set_selected(tm_ampm, h < 12 ? 0 : 1, LV_ANIM_OFF);
+  if (mine && btimer.daily) lv_obj_add_state(tm_daily, LV_STATE_CHECKED);
+  else lv_obj_remove_state(tm_daily, LV_STATE_CHECKED);
   set_text(tm_name, p->r.name);
   set_text(tm_left_lbl, mine ? "Turn off" : "Cancel");
   if (btimer.at && !mine) {
@@ -2791,7 +2804,12 @@ void timer_tick() {
     char at[16];
     timer_clock(btimer.at, at, sizeof at);
     snprintf(msg, sizeof msg, tr("%s didn't brew at %s: the xBloom wasn't connected."), btimer.name, at);
-    clear_timer();
+    if (btimer.daily) {  // try again tomorrow
+      btimer.at = brew_timer::next_day(btimer, (int64_t)time(nullptr));
+      save_timer();
+    } else {
+      clear_timer();
+    }
     refresh_timer_badges();
     wake_req = true;
     return show_toast(msg);
@@ -2807,7 +2825,12 @@ void timer_tick() {
     return show_toast(msg);
   }
   const uint32_t uid = p->uid;
-  clear_timer();
+  if (btimer.daily) {  // the same time tomorrow
+    btimer.at = brew_timer::next_day(btimer, (int64_t)time(nullptr));
+    save_timer();
+  } else {
+    clear_timer();
+  }
   wake_req = true;
   close_timer_sheet();
   show(cf_layer, false);
@@ -4282,6 +4305,7 @@ void sim_show(int which, int recipe) {
       btimer = brew_timer::Timer();
       btimer.at = brew_timer::next_at(time(nullptr), 6, 30);
       btimer.uid = p.uid;
+      btimer.daily = true;
       strlcpy(btimer.name, p.r.name, sizeof btimer.name);
       open_recipe(uid, Anim::None);
       refresh_timer_badges();

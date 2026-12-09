@@ -27,6 +27,11 @@ int main() {
   Timer back;
   const bool ok = from_json(json.data(), json.size(), back);
   printf("ok=%d same=%d name=%s\n", ok, to_json(back) == json, back.name);
+  t.daily = true;
+  const std::string daily = to_json(t);
+  from_json(daily.data(), daily.size(), back);
+  printf("daily=%d next=%lld %lld\n", back.daily, (long long)(next_day(t, t.at) - t.at),
+         (long long)(next_day(t, t.at + 3 * 86400 + 5) - t.at));
   printf("bad=%d\n", from_json("{\"v\":2}", 7, back));
   return 0;
 }

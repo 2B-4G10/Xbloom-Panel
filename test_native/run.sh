@@ -64,7 +64,7 @@ fi
 # Brew timer: the next 6:30 in Riyadh time, due / missed, save/load.
 g++ -O1 -w -std=c++17 -I include -I "$JSON" test_native/brew_timer_test.cpp src/brew_timer.cpp -o "$WORK/brew_timer"
 out=$("$WORK/brew_timer")
-if [ "$out" = "$(printf '6:30 tomorrow: 30600\n23:15 tonight: 4500\n22:00 now: 86400\n2:30 after midnight: 16200\ndue: 0 1 1 2\nnone: 0\nok=1 same=1 name=🍯 Honey Morning\nbad=0')" ]; then
+if [ "$out" = "$(printf '6:30 tomorrow: 30600\n23:15 tonight: 4500\n22:00 now: 86400\n2:30 after midnight: 16200\ndue: 0 1 1 2\nnone: 0\nok=1 same=1 name=🍯 Honey Morning\ndaily=1 next=86400 345600\nbad=0')" ]; then
   echo "ok        brew timer"
 else
   echo "FAILED    brew timer"; echo "$out"; fail=1
