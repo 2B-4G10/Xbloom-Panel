@@ -1170,9 +1170,9 @@ lv_obj_t *qr_card(lv_obj_t *scr, int x, int y, int w, int h, const char *step, c
   lv_obj_t *st = text(card, sub, &inter_16, hex(SUB));
   fit_text(st, w - 32, 24);
   lv_obj_set_pos(st, 16, 56);
-  lv_obj_t *frame = box(card, (w - 196) / 2, 88, 196, 196, 0xFFFFFF, 12);  // a white quiet zone around the code
+  lv_obj_t *frame = box(card, (w - 180) / 2, 84, 180, 180, 0xFFFFFF, 12);  // a white quiet zone around the code
   *qr_out = lv_qrcode_create(frame);
-  lv_qrcode_set_size(*qr_out, 176);
+  lv_qrcode_set_size(*qr_out, 160);
   lv_qrcode_set_dark_color(*qr_out, hex(0x000000));
   lv_qrcode_set_light_color(*qr_out, hex(0xFFFFFF));
   lv_obj_center(*qr_out);
@@ -1185,14 +1185,17 @@ void build_wifi_qr() {
   const int y = 92, h = 330, w = (W - 2 * M - G) / 2;
   lv_obj_t *one = qr_card(scr_wifiqr, M, y, w, h, "1", "Join the panel's Wi-Fi", "Scan with your phone's camera.",
                           &wq_join_qr);
-  wq_creds = text(one, "", &inter_16, hex(MUTED));
-  lv_obj_align(wq_creds, LV_ALIGN_BOTTOM_MID, 0, -14);
+  wq_creds = text(one, "", &inter_16, hex(SUB));  // network and password, one per line, centred under the code
+  lv_obj_set_width(wq_creds, w - 32);
+  lv_obj_set_style_text_align(wq_creds, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_line_space(wq_creds, 4, 0);
+  lv_obj_align(wq_creds, LV_ALIGN_BOTTOM_MID, 0, -12);
   lv_obj_t *two = qr_card(scr_wifiqr, M + w + G, y, w, h, "2", "Open the setup page", "Then pick your network there.",
                           &wq_page_qr);
   lv_qrcode_update(wq_page_qr, net::SETUP_URL, strlen(net::SETUP_URL));
-  lv_obj_t *url = text(two, "192.168.4.1", &inter_16, hex(MUTED));
+  lv_obj_t *url = text(two, "192.168.4.1", &inter_16, hex(SUB));
   lv_obj_add_flag(url, RTL_KEEP);
-  lv_obj_align(url, LV_ALIGN_BOTTOM_MID, 0, -14);
+  lv_obj_align(url, LV_ALIGN_BOTTOM_MID, 0, -24);
   wq_status = text(scr_wifiqr, "", &inter_20, hex(SUB));
   fit_text(wq_status, W - 2 * M - 180, 30);
   lv_obj_set_pos(wq_status, M + 4, y + h + 18);
@@ -1207,7 +1210,7 @@ void refresh_wifi_qr() {
     char data[96], line[96];
     snprintf(data, sizeof data, "WIFI:T:WPA;S:%s;P:%s;;", ssid, pass);
     lv_qrcode_update(wq_join_qr, data, strlen(data));
-    snprintf(line, sizeof line, tr("%s  |  password %s"), ssid, pass);
+    snprintf(line, sizeof line, tr("Network %s\nPassword %s"), ssid, pass);
     set_text(wq_creds, line);
   }
   const bool connected = net::state() == net::Wifi::Connected;
@@ -2142,7 +2145,7 @@ void build_store() {
                           &inter_16, hex(SUB));
   lv_obj_set_width(brands, COL_W);
   lv_label_set_long_mode(brands, LV_LABEL_LONG_WRAP);
-  lv_obj_align_to(brands, brands_title, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 8);
+  lv_obj_set_pos(brands, M, BODY_Y + 26 + 2 * CHIP_H + 10 + 22 + lv_font_get_line_height(&inter_14) + 8);  // mirrors in Arabic
 
   // Right: the two codes.
   const int CARD_GAP = 16, CARDS_X = W - M - 2 * 168 - CARD_GAP;
@@ -4268,7 +4271,7 @@ void sim_show(int which, int recipe) {
     case 27: lv_screen_load(scr_home); set_tab(2); lv_dropdown_open(st_sleep_dd); break;
     case 28: open_store(nullptr); break;
     case 29: close_store(nullptr); break;
-    case 30: lv_screen_load(scr_home); set_tab(2); lv_dropdown_open(st_lang_dd); break;
+    case 30: lv_screen_load(scr_home); set_tab(2); lv_dropdown_close(st_sleep_dd); lv_dropdown_open(st_lang_dd); break;
     case 31: lv_screen_load(scr_home); set_tab(1); set_seg(2); break;  // the starters
     case 32: {  // emoji test card: every kind, in each text size
       lv_obj_t *scr = new_screen(BG);

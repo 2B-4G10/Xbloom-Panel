@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <deque>
+#include <vector>
 #include "ui.h"
 #include "ble_link.h"
 static uint32_t now = 100000;
@@ -20,7 +21,87 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
     memcpy(&fb[y * 800 + a->x1], px + ((y - a->y1) * (a->x2 - a->x1 + 1)) * 2, (a->x2 - a->x1 + 1) * 2);
   lv_display_flush_ready(d);
 }
+// Layout check, run on every saved frame: a label cut off by a box it sits in, text
+// taller or wider than its label, or two labels drawn over each other. Printed to stderr
+// as "layout: <frame>: ...".
+static bool shown(lv_obj_t *o) {
+  for (; o; o = lv_obj_get_parent(o))
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) || lv_obj_get_style_opa(o, 0) < 10) return false;
+  return true;
+}
+static void labels(lv_obj_t *o, std::vector<lv_obj_t *> &out) {
+  if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+  if (lv_obj_check_type(o, &lv_label_class) && *lv_label_get_text(o)) out.push_back(o);
+  for (uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) labels(lv_obj_get_child(o, i), out);
+}
+// The box the label's text really covers (a label of a set width may be wider than its text).
+static lv_area_t ink(lv_obj_t *l) {
+  lv_area_t a;
+  lv_obj_get_coords(l, &a);
+  const lv_font_t *f = lv_obj_get_style_text_font(l, 0);
+  lv_point_t sz;
+  lv_text_get_size(&sz, lv_label_get_text(l), f, lv_obj_get_style_text_letter_space(l, 0),
+                   lv_obj_get_style_text_line_space(l, 0), lv_area_get_width(&a), LV_TEXT_FLAG_NONE);
+  const int w = lv_area_get_width(&a);
+  if (sz.x < w) {
+    lv_text_align_t al = (lv_text_align_t)lv_obj_get_style_text_align(l, 0);
+    if (al == LV_TEXT_ALIGN_AUTO) al = lv_obj_get_style_base_dir(l, 0) == LV_BASE_DIR_RTL ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
+    if (al == LV_TEXT_ALIGN_CENTER) { a.x1 += (w - sz.x) / 2; a.x2 = a.x1 + sz.x - 1; }
+    else if (al == LV_TEXT_ALIGN_RIGHT) a.x1 = a.x2 - sz.x + 1;
+    else a.x2 = a.x1 + sz.x - 1;
+  }
+  if (sz.y < lv_area_get_height(&a)) a.y2 = a.y1 + sz.y - 1;
+  return a;
+}
+static void audit(const char *fn) {
+  std::vector<lv_obj_t *> roots = {lv_screen_active()};
+  for (uint32_t i = 0; i < lv_obj_get_child_count(lv_layer_top()); ++i) roots.push_back(lv_obj_get_child(lv_layer_top(), i));
+  for (lv_obj_t *root : roots) {
+    if (!shown(root)) continue;
+    std::vector<lv_obj_t *> ls;
+    labels(root, ls);
+    for (lv_obj_t *l : ls) {
+      if (!shown(l)) continue;
+      const char *t = lv_label_get_text(l);
+      lv_area_t a;
+      lv_obj_get_coords(l, &a);
+      const lv_font_t *f = lv_obj_get_style_text_font(l, 0);
+      lv_point_t sz;
+      const lv_label_long_mode_t mode = lv_label_get_long_mode(l);
+      lv_text_get_size(&sz, t, f, lv_obj_get_style_text_letter_space(l, 0), lv_obj_get_style_text_line_space(l, 0),
+                       mode == LV_LABEL_LONG_WRAP ? lv_area_get_width(&a) : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      if (sz.x > lv_area_get_width(&a) + 1 || sz.y > lv_area_get_height(&a) + 1)
+        fprintf(stderr, "layout: %s: text %s (%dx%d in %dx%d): %s\n", fn,
+                mode == LV_LABEL_LONG_DOT ? "shortened with ..." : "cut", (int)sz.x, (int)sz.y,
+                (int)lv_area_get_width(&a), (int)lv_area_get_height(&a), t);
+      const lv_area_t in = ink(l);
+      for (lv_obj_t *p = lv_obj_get_parent(l); p; p = lv_obj_get_parent(p)) {
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) continue;
+        lv_area_t pa;
+        lv_obj_get_coords(p, &pa);
+        if (in.x1 < pa.x1 - 1 || in.x2 > pa.x2 + 1 || in.y1 < pa.y1 - 1 || in.y2 > pa.y2 + 1) {
+          if (lv_obj_get_scroll_dir(p) != LV_DIR_NONE && lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE) &&
+              (in.y1 >= pa.y2 || in.y2 <= pa.y1 || in.x1 >= pa.x2 || in.x2 <= pa.x1))
+            break;  // scrolled out of a list: fine
+          fprintf(stderr, "layout: %s: outside its box by %d/%d/%d/%d px: %s\n", fn, (int)(pa.x1 - in.x1),
+                  (int)(in.x2 - pa.x2), (int)(pa.y1 - in.y1), (int)(in.y2 - pa.y2), t);
+          break;
+        }
+      }
+    }
+    for (size_t i = 0; i < ls.size(); ++i)
+      for (size_t j = i + 1; j < ls.size(); ++j) {
+        if (!shown(ls[i]) || !shown(ls[j])) continue;
+        const lv_area_t a = ink(ls[i]), b = ink(ls[j]);
+        lv_area_t c;
+        if (_lv_area_intersect(&c, &a, &b) && lv_area_get_width(&c) > 2 && lv_area_get_height(&c) > 2)
+          fprintf(stderr, "layout: %s: overlap \"%s\" / \"%s\"\n", fn, lv_label_get_text(ls[i]), lv_label_get_text(ls[j]));
+      }
+  }
+}
+
 static void save(const char *fn) {
+  audit(fn);
   FILE *f = fopen(fn, "wb"); fprintf(f, "P6 800 480 255\n");
   for (int i = 0; i < 800 * 480; ++i) { uint16_t c = fb[i];
     unsigned char rgb[3] = {(unsigned char)((c >> 11) << 3), (unsigned char)(((c >> 5) & 63) << 2), (unsigned char)((c & 31) << 3)};

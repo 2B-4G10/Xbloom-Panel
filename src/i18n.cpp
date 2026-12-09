@@ -95,7 +95,7 @@ Entry table[] = {
   {"Scan with your phone's camera.", "امسح الرمز بكاميرا جوالك."},
   {"Open the setup page", "افتح صفحة الإعداد"},
   {"Then pick your network there.", "ثم اختر شبكتك منها."},
-  {"%s  |  password %s", "الشبكة %s  |  كلمة المرور %s"},  // starts in Arabic, so it reads right to left
+  {"Network %s\nPassword %s", "الشبكة %s\nكلمة المرور %s"},
   {"Starting the panel's Wi-Fi...", "جارٍ تشغيل شبكة الشاشة..."},
   {"Connected to %s", "متصل بـ %s"},
   {"Joining %s...", "جارٍ الاتصال بـ %s..."},
