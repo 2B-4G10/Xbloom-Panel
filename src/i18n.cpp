@@ -393,6 +393,43 @@ Entry table[] = {
   {"The panel needs the time first: connect it to Wi-Fi", "تحتاج الشاشة إلى الوقت أولًا: صِلها بالواي فاي"},
   {"%s didn't brew at %s: the xBloom wasn't connected.", "لم تُحضَّر %s الساعة %s: لم تكن xBloom متصلة."},
   {"%s didn't brew: it's no longer on the panel.", "لم تُحضَّر %s: لم تعد موجودة على الشاشة."},
+
+  // Apple Home
+  {"SMART HOME", "المنزل الذكي"},
+  {"Apple Home", "Apple Home"},
+  {"APPLE HOME", "APPLE HOME"},
+  {"Status", "الحالة"},
+  {"Starting...", "جارٍ التشغيل..."},
+  {"Waiting for Wi-Fi", "بانتظار الواي فاي"},
+  {"Ready to add", "جاهزة للإضافة"},
+  {"Added", "مُضافة"},
+  {"Remove from Apple Home", "إزالة من Apple Home"},
+  {"Remove from Apple Home?", "إزالة من Apple Home؟"},
+  {"Every home it was added to loses it. Remove the panel in the Home app too, then add it again with the code.",
+   "ستُزال من كل منزل أُضيفت إليه. احذف الشاشة من تطبيق المنزل أيضًا، ثم أضفها من جديد بالرمز."},
+  {"Remove", "إزالة"},
+  {"Apple Home is off", "Apple Home متوقف"},
+  {"Removed. Add it again with the code.", "أُزيلت. أضفها من جديد بالرمز."},
+  {"IN THE HOME APP", "في تطبيق المنزل"},
+  {"Brew coffee: your last recipe\n"
+   "Coffee ready: opens when it's done\n"
+   "A switch for each favorite\n"
+   "Siri: \"Turn on Brew coffee\"",
+   "Brew coffee: آخر وصفة حضّرتها\n"
+   "Coffee ready: يُفتح عندما تجهز القهوة\n"
+   "مفتاح لكل وصفة مفضلة\n"
+   "Siri: \"Turn on Brew coffee\""},
+  {"In the Home app: + then Add Accessory, and scan the code with your iPhone.",
+   "في تطبيق المنزل: + ثم إضافة ملحق، وامسح الرمز بالآيفون."},
+  {"Turn on Apple Home to see the code for adding the panel to the Home app.",
+   "شغّل Apple Home لترى رمز إضافة الشاشة إلى تطبيق المنزل."},
+  {"Restarting to turn on Apple Home...", "جارٍ إعادة التشغيل لتشغيل Apple Home..."},
+  {"Restarting to turn off Apple Home...", "جارٍ إعادة التشغيل لإيقاف Apple Home..."},
+  {"Apple Home: no recipe to brew yet", "Apple Home: لا توجد وصفة لتحضيرها بعد"},
+  {"Apple Home: the xBloom isn't connected", "Apple Home: مكينة xBloom غير متصلة"},
+  {"Apple Home: the machine is busy", "Apple Home: المكينة مشغولة"},
+  {"Place your cup: the brew starts by itself", "ضع كوبك: يبدأ التحضير تلقائيًا"},
+  {"No cup on the scale, so the brew was called off", "لا يوجد كوب على الميزان، فأُلغي التحضير"},
 };
 // clang-format on
 

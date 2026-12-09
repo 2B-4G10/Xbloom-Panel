@@ -20,6 +20,7 @@
 #include "ble_link.h"
 #include "cloud.h"
 #include "emulator.h"
+#include "homekit.h"
 #include "panel_net.h"
 #include "pins_config.h"
 #include "ui.h"
@@ -304,6 +305,7 @@ void setup() {
   emulator::shot("boot_logo");
 #endif
   const uint32_t logo_since = millis();
+  homekit::begin();  // Apple Home, if turned on: before Wi-Fi starts, so it sees it connect
   net::begin();  // first: it loads the saved settings the UI shows
   if (crash_fields[0]) net::set_crash_report(crash_fields);
   cloud::begin();

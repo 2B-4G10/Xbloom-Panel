@@ -132,6 +132,11 @@ int main(int argc, char **argv) {
     ui::sim_show(29, 0); run(800); save("ds_closed.ppm");
     return 0;
   }
+  if (argc > 1 && !strcmp(argv[1], "homekit")) {  // SIM_HOMEKIT=off|wait|added, see homekit_stub.cpp
+    ui::sim_show(9, 0); run(800); save("hk_settings.ppm");
+    ui::sim_show(42, 0); run(800); save("hk_screen.ppm");
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "settings")) {
     ev(UiEvType::Link, 3, 0, "XBLOOM 381"); run(500);
     ui::sim_show(9, 0); run(800); save("st_settings.ppm");

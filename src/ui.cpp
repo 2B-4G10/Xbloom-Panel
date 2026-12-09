@@ -26,6 +26,7 @@
 #include "dotfx.h"
 #include "emoji.h"
 #include "history.h"
+#include "homekit.h"
 #include "settings_backup.h"
 #include "i18n.h"
 #include "islamic.h"
@@ -735,14 +736,21 @@ const int FAV_W = 160, FAV_H = 100;
 void build_favorites() {
   lv_obj_clean(fav_row);
   int x = 0;
+  homekit::Favorite favs[homekit::MAX_FAVORITES];  // one Apple Home switch each
+  int n_favs = 0;
   for (const PanelRecipe &p : lib) {
     if (!p.favorite) continue;
+    if (n_favs < homekit::MAX_FAVORITES) {
+      favs[n_favs].key = homekit::key(p.id, p.r.name);
+      strlcpy(favs[n_favs++].name, p.r.name, sizeof favs[0].name);
+    }
     lv_obj_t *tile = recipe_tile(fav_row, x, 0, FAV_W, FAV_H, p, true);
     on_click(tile, on_recipe_tile);
     pressable(tile);
     x += FAV_W + G;
   }
   if (x == 0) lv_obj_align(text(fav_row, "No favorites yet", &inter_20, hex(0xBDB4AC)), LV_ALIGN_LEFT_MID, 0, 0);
+  homekit::set_favorites(favs, n_favs);
 }
 
 void build_home_page(lv_obj_t *page) {
@@ -1079,6 +1087,8 @@ void restart_panel() {
 void back_to_settings(lv_event_t *) { load(scr_home, Anim::PopRight); }
 
 // ---- the Settings tab ------------------------------------------------------------
+void open_homekit(lv_event_t *);  // Apple Home screen, further down
+lv_obj_t *st_hk_val;
 // Two columns: Connection | Screen, then About | Language.
 void build_settings_page(lv_obj_t *page) {
   lv_obj_set_pos(text(page, "Settings", &inter_34b, hex(TEXT)), M, SB + 2);
@@ -1128,9 +1138,9 @@ void build_settings_page(lv_obj_t *page) {
   row(screen, 3, rh, "Clock options", nullptr, open_clock_options);
   refresh_screen_prefs();
 
-  lv_obj_t *about = section(page, "ABOUT", M, y1, col_w, 1, rh);
-  row(about, 0, rh, "Machine", &st_machine_val, nullptr);
-  set_text(st_machine_val, "Not connected");
+  // Apple Home: its own screen (pairing code, reset). The machine's name is on Home.
+  lv_obj_t *smart_home = section(page, "SMART HOME", M, y1, col_w, 1, rh);
+  row(smart_home, 0, rh, "Apple Home", &st_hk_val, open_homekit);
 
   // 0 English · 1 Arabic with Arabic numbers and units ("٨٠ مل") · 2 Arabic with English units ("80 ml").
   // A change is saved and the panel restarts, to build every screen in the new language.
@@ -4052,6 +4062,227 @@ void brew_ended() {
   refresh_detail();
 }
 
+// ============================================================================
+// Apple Home (homekit.h): brewing from the Home app or Siri, "Coffee ready", and
+// the Settings screen with the pairing code
+// ============================================================================
+const float CUP_G = 30;                    // more than this on the scale: a cup is on it
+const uint32_t CUP_SETTLE_MS = 3000;       // a cup put down starts the brew after this
+const uint32_t CUP_WAIT_MS = 2 * 60000;    // no cup by then: the brew is called off
+const uint32_t READY_FOR_MS = 15 * 60000;  // "Coffee ready" closes by itself after this
+
+bool weight_seen = false;  // a scale reading has come in
+bool remote_brew = false;  // the recipe on the machine was asked for from Apple Home
+uint32_t remote_since = 0, cup_since = 0;
+bool coffee_ready = false;
+uint32_t ready_at = 0;
+float ready_weight = 0;
+
+bool cup_on_scale() { return weight_seen && weight_g >= CUP_G; }
+
+// Key 0: the last recipe brewed, else the one open, else the first favourite.
+PanelRecipe *home_recipe(uint32_t key) {
+  if (key == 0) {
+    for (const history::Brew &b : brews)
+      if (PanelRecipe *p = brew_recipe(b)) return p;
+    if (PanelRecipe *p = find(cur)) return p;
+    for (PanelRecipe &p : lib)
+      if (p.favorite) return &p;
+    return nullptr;
+  }
+  for (PanelRecipe &p : lib)
+    if (homekit::key(p.id, p.r.name) == key) return &p;
+  return nullptr;
+}
+
+// The loaded recipe starts, as the Brew button of "Place your cup" does.
+void start_loaded() {
+  close_modal();
+  post(BleCmdType::Execute);
+  flow = Flow::Starting;
+  refresh_detail();
+}
+
+void cancel_loaded() {
+  close_modal();
+  post(BleCmdType::QuitRecipe);
+  flow = Flow::Idle;
+  active = 0;
+  refresh_detail();
+}
+
+void home_brew(uint32_t key) {
+  PanelRecipe *p = home_recipe(key);
+  wake_req = true;
+  if (!p || link != LinkState::Connected || flow != Flow::Idle) {
+    homekit::request_failed();
+    return show_toast(!p ? "Apple Home: no recipe to brew yet"
+                      : link != LinkState::Connected ? "Apple Home: the xBloom isn't connected"
+                                                     : "Apple Home: the machine is busy");
+  }
+  open_recipe(p->uid, Anim::PushLeft);
+  on_start(nullptr);  // loads it; home_loaded() takes over from there
+  if (active != p->uid || flow != Flow::Loading) return homekit::request_failed();
+  remote_brew = true;
+  remote_since = millis();
+  cup_since = 0;
+}
+
+void home_stop() {
+  if (flow == Flow::Brewing || flow == Flow::Paused || flow == Flow::Starting) post(BleCmdType::Stop);
+  else if (flow == Flow::Loaded) cancel_loaded();
+}
+
+// Loaded from Apple Home: brew now if a cup is on the scale, else wait for one.
+void home_loaded() {
+  if (!remote_brew) return;
+  if (cup_on_scale()) return start_loaded();
+  show(modal, true);
+  show_toast("Place your cup: the brew starts by itself");
+}
+
+void coffee_brewed() {
+  coffee_ready = true;
+  ready_at = millis();
+  ready_weight = weight_g;
+}
+
+// Five times a second: requests from the Home app, the cup, and what to show there.
+void homekit_tick() {
+  homekit::Request r;
+  while (homekit::take_request(r)) {
+    if (r.ask == homekit::Ask::Brew) home_brew(r.recipe_key);
+    else home_stop();
+  }
+  const uint32_t now = millis();
+  if (flow == Flow::Idle) remote_brew = false;
+  if (remote_brew && flow == Flow::Loaded) {
+    if (!cup_on_scale()) cup_since = 0;
+    else if (!cup_since) cup_since = now;
+    if (cup_since && now - cup_since >= CUP_SETTLE_MS) {
+      start_loaded();
+    } else if (now - remote_since > CUP_WAIT_MS) {
+      cancel_loaded();
+      show_toast("No cup on the scale, so the brew was called off");
+    }
+  }
+  // "Coffee ready" until the cup is lifted, the next brew starts, or after a while.
+  if (coffee_ready && (flow != Flow::Idle || now - ready_at > READY_FOR_MS ||
+                       (weight_seen && weight_g < ready_weight - CUP_G)))
+    coffee_ready = false;
+  homekit::Status s;
+  s.connected = link == LinkState::Connected;
+  s.busy = active && flow != Flow::Idle;
+  if (const PanelRecipe *p = s.busy ? find(active) : nullptr) s.recipe_key = homekit::key(p->id, p->r.name);
+  s.ready = coffee_ready;
+  homekit::set_status(s);
+}
+
+// ---- the Apple Home screen ---------------------------------------------------------
+lv_obj_t *scr_homekit, *hk_status, *hk_qr_frame, *hk_qr, *hk_code, *hk_hint, *hk_off_note;
+homekit::State hk_shown = (homekit::State)255;
+
+const char *hk_state_word(homekit::State s) {
+  switch (s) {
+    case homekit::State::Starting: return "Starting...";
+    case homekit::State::NoWifi: return "Waiting for Wi-Fi";
+    case homekit::State::NotAdded: return "Ready to add";
+    case homekit::State::Added: return "Added";
+    default: return "Off";
+  }
+}
+
+void refresh_homekit() {
+  const homekit::State s = homekit::state();
+  if (st_hk_val) set_text(st_hk_val, hk_state_word(s));
+  if (!scr_homekit || s == hk_shown) return;
+  hk_shown = s;
+  set_text(hk_status, hk_state_word(s));
+  set_text_color(hk_status, hex(s == homekit::State::Added ? GREEN : SUB), 0);
+  const bool on = s != homekit::State::Off;
+  show(hk_qr_frame, on);
+  show(hk_code, on);
+  show(hk_hint, on);
+  show(hk_off_note, !on);
+  if (on) {
+    const char *payload = homekit::setup_payload();
+    lv_qrcode_update(hk_qr, payload, strlen(payload));
+    set_text(hk_code, homekit::setup_code());
+  }
+}
+
+void hk_restart(bool on) {
+  homekit::set_enabled(on);
+  show_toast(on ? "Restarting to turn on Apple Home..." : "Restarting to turn off Apple Home...");
+  lv_timer_set_repeat_count(lv_timer_create([](lv_timer_t *) { restart_panel(); }, 1500, nullptr), 1);
+}
+
+void build_homekit() {
+  scr_homekit = new_screen(BG);
+  sub_header(scr_homekit, "Apple Home", back_to_settings);
+  const int rh = 52, col_w = (W - 2 * M - G) / 2, x2 = M + col_w + G, y0 = 96;
+
+  lv_obj_t *card = section(scr_homekit, "APPLE HOME", M, y0, col_w, 3, rh);
+  toggle(row(card, 0, rh, "Apple Home", nullptr, nullptr), homekit::enabled(),
+         [](lv_event_t *e) { hk_restart(switched_on(e)); });
+  lv_obj_t *status_row = row(card, 1, rh, "Status", nullptr, nullptr);
+  hk_status = text(status_row, "", &inter_20, hex(SUB));
+  lv_obj_align(hk_status, LV_ALIGN_RIGHT_MID, -16, 0);
+  row(card, 2, rh, "Remove from Apple Home", nullptr, [](lv_event_t *) {
+    if (homekit::state() == homekit::State::Off) return show_toast("Apple Home is off");
+    confirm("Remove from Apple Home?", "Every home it was added to loses it. Remove the panel in the Home app too, then add it again with the code.",
+            "Remove", [] {
+              homekit::forget_homes();
+              show_toast("Removed. Add it again with the code.");
+            });
+  });
+
+  // What the Home app gets.
+  const int y1 = y0 + 24 + 3 * rh + G;
+  lv_obj_t *what = section(scr_homekit, "IN THE HOME APP", M, y1, col_w, 1, H - M - y1 - 24);
+  lv_obj_t *list = text(what,
+                        "Brew coffee: your last recipe\n"
+                        "Coffee ready: opens when it's done\n"
+                        "A switch for each favorite\n"
+                        "Siri: \"Turn on Brew coffee\"",
+                        &inter_16, hex(SUB));
+  lv_label_set_long_mode(list, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(list, col_w - 32);
+  lv_obj_set_style_text_line_space(list, 6, 0);
+  lv_obj_set_pos(list, 16, 14);
+
+  // The code: a white card, QR code above, digits below.
+  lv_obj_t *code_card = box(scr_homekit, x2, y0, col_w, H - y0 - M, 0x1C1C1E, R);
+  hk_qr_frame = box(code_card, (col_w - 196) / 2, 20, 196, 196, 0xFFFFFF, 12);
+  hk_qr = lv_qrcode_create(hk_qr_frame);
+  lv_qrcode_set_size(hk_qr, 176);
+  lv_qrcode_set_dark_color(hk_qr, hex(0x000000));
+  lv_qrcode_set_light_color(hk_qr, hex(0xFFFFFF));
+  lv_obj_center(hk_qr);
+  hk_code = text(code_card, "", &inter_34b, hex(TEXT));
+  lv_obj_add_flag(hk_code, RTL_KEEP);
+  lv_obj_align(hk_code, LV_ALIGN_TOP_MID, 0, 228);
+  hk_hint = text(code_card, "In the Home app: + then Add Accessory, and scan the code with your iPhone.",
+                 &inter_16, hex(SUB));
+  lv_label_set_long_mode(hk_hint, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(hk_hint, col_w - 40);
+  lv_obj_set_style_text_align(hk_hint, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(hk_hint, LV_ALIGN_TOP_MID, 0, 284);
+  hk_off_note = text(code_card, "Turn on Apple Home to see the code for adding the panel to the Home app.",
+                     &inter_20, hex(MUTED));
+  lv_label_set_long_mode(hk_off_note, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(hk_off_note, col_w - 48);
+  lv_obj_set_style_text_align(hk_off_note, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_center(hk_off_note);
+  refresh_homekit();
+}
+
+void open_homekit(lv_event_t *) {
+  hk_shown = (homekit::State)255;
+  refresh_homekit();
+  load(scr_homekit, Anim::PushLeft);
+}
+
 // Machine activity codes that mean a brew is under way (grinding included).
 bool brewing_activity(int a) { return a == 34 || a == 30 || a == 35 || a == 16; }
 
@@ -4081,6 +4312,7 @@ void on_command_done(BleCmdType t) {
   } else if (t == BleCmdType::Load) {  // loaded: ask for the cup
     flow = Flow::Loaded;
     if (lv_screen_active() == scr_detail && cur == active) show(modal, true);
+    home_loaded();  // asked for from Apple Home: may start by itself
   } else if (t == BleCmdType::Execute) {
     flow = Flow::Brewing;
     water_ml = 0;
@@ -4096,6 +4328,7 @@ void handle(const UiEvent &e) {
     case UiEvType::Link: set_link((LinkState)e.i, e.msg); break;
     case UiEvType::Weight:
       weight_g = e.f;
+      weight_seen = true;
       scale_reading(weight_g);
       if (fabsf(weight_g - wake_ref_weight) >= 2.0f) {  // a cup put down or lifted: wake the screen
         wake_ref_weight = weight_g;
@@ -4121,6 +4354,7 @@ void handle(const UiEvent &e) {
       const uint32_t took = brew_start_ms ? millis() - brew_start_ms : 0;
       dotfx::finish_play(p ? p->r.name : "Your coffee", weight_g, ml, took);
       if (p) record_brew(*p, weight_g, ml, took);
+      coffee_brewed();  // Apple Home's "Coffee ready"
       wake_req = true;
       brew_ended();
       break;
@@ -4212,6 +4446,8 @@ void refresh_periodic() {
   timer_tick();
   if (lv_screen_active() == scr_detail) refresh_timer_button();
   update_brew_scene();
+  homekit_tick();
+  if (lv_screen_active() == scr_homekit || lv_screen_active() == scr_home) refresh_homekit();
   check_idle_home();
   refresh_net();
   const cloud::Acct acct = cloud::state();
@@ -4282,6 +4518,7 @@ void begin() {
   build_crash_prompt();
   build_clock();
   build_clock_options();
+  build_homekit();
   build_toast();
   set_dim(100);  // the Brightness setting
   lv_screen_load(scr_home);
@@ -4454,6 +4691,7 @@ void sim_show(int which, int recipe) {
     case 36: lv_screen_load(scr_home); open_whats_new(); break;
     case 37: lv_screen_load(scr_home); open_crash_prompt(); break;
     case 38: lv_screen_load(scr_home); set_tab(2); open_clock_options(); break;
+    case 42: lv_screen_load(scr_home); set_tab(2); open_homekit(nullptr); break;  // Apple Home
     case 40: lv_screen_load(scr_home); open_wifi_qr(nullptr); break;
     case 42: open_recipe(uid, Anim::None); open_timer_sheet(nullptr); break;  // the brew timer's wheels
     case 43: {  // two timers set: the list, the recipe screen's button and the status bar

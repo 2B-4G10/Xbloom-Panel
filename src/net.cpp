@@ -613,9 +613,9 @@ void start_web() {
 // Web server, mDNS name and NTP, started once the first time Wi-Fi connects.
 void start_online_services() {
   start_web();
-  if (!mdns_up && MDNS.begin(HOST)) {
-    MDNS.addService("http", "tcp", 80);
-    mdns_up = true;
+  if (!mdns_up) {
+    MDNS.begin(HOST);  // already running (same name) when Apple Home is on: it starts mDNS first
+    mdns_up = MDNS.addService("http", "tcp", 80);
   }
   if (!ntp_up) {
     configTzTime(TZ_RIYADH, "pool.ntp.org", "time.google.com", "time.cloudflare.com");
