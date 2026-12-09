@@ -2,7 +2,7 @@
 # page) goes in CHANGELOG.md too, is marked as stable in BETA-CHANGELOG.md, and the pending
 # notes start empty. Releases the weekly workflow publishes don't start this one (GitHub doesn't
 # chain runs started by its built-in token); that workflow updates the changelogs itself.
-# "Run workflow" does the same for a tag by hand. Running it twice changes nothing.
+# "Run workflow" does the same for a tag by hand, and with "promote" also makes that beta stable. Running it twice changes nothing.
 name: Changelog for a promoted beta
 
 on:
@@ -13,6 +13,10 @@ on:
       tag:
         description: Release tag now stable (e.g. v4.20.003-ds.35)
         required: true
+      promote:
+        description: "Also make it stable here: untick pre-release, drop the beta banner, offer it to every panel"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +33,23 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
+      - name: Make the beta stable
+        if: inputs.promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body.md"
+          python3 - "$RUNNER_TEMP/body.md" <<'PY'
+          import re, sys
+          p = sys.argv[1]; b = open(p, encoding="utf-8").read()
+          b = re.sub(r"\A> \[!WARNING\]\n(>.*\n)*\n", "", b)  # the beta banner
+          b = re.sub(r" This is a \*\*beta\*\*[^.]*\.", "", b)
+          b = re.sub(r" هذا إصدار \*\*تجريبي\*\*[^.]*\.", "", b)
+          open(p, "w", encoding="utf-8").write(b)
+          PY
+          TITLE=$(gh release view "$TAG" --json name --jq .name | sed 's/ beta / /')
+          gh release edit "$TAG" --prerelease=false --latest --title "$TITLE" --notes-file "$RUNNER_TEMP/body.md"
       - name: Add it to CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}
