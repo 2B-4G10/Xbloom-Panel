@@ -1931,7 +1931,7 @@ void crash_prompt_tick() {
 }
 
 // ---- "What's new" once after an update ------------------------------------------------
-lv_obj_t *wn_layer, *wn_title;
+lv_obj_t *wn_layer, *wn_title, *wn_list;
 void build_whats_new() {
   wn_layer = bare(lv_layer_top(), 0, 0, W, H);
   lv_obj_set_style_bg_color(wn_layer, hex(0x000000), 0);
@@ -1942,17 +1942,12 @@ void build_whats_new() {
   lv_obj_center(dialog);
   wn_title = text(dialog, "", &inter_26b, hex(TEXT));
   lv_obj_set_pos(wn_title, pad, pad);
-  lv_obj_t *list = lv_label_create(dialog);
-  lv_obj_set_style_text_font(list, &inter_20, 0);
-  lv_obj_set_style_text_color(list, hex(SUB), 0);
-  lv_obj_set_style_text_line_space(list, 12, 0);
-  lv_obj_set_width(list, dw - 2 * pad);
-  lv_label_set_long_mode(list, LV_LABEL_LONG_DOT);
-  lv_obj_set_height(list, 380 - pad - 46 - 56 - pad - 24);
-  lv_obj_set_style_base_dir(list, LV_BASE_DIR_LTR, 0);  // the notes are in English
-  char buf[700];
-  lv_label_set_text(list, emoji::map(WHATS_NEW, buf, sizeof buf));
-  lv_obj_set_pos(list, pad, pad + 52);
+  // One label per highlight, each as wide as its text: in Arabic they line up on the right.
+  wn_list = bare(dialog, pad, pad + 52, dw - 2 * pad, 380 - pad - 46 - 56 - pad - 24);
+  lv_obj_set_flex_flow(wn_list, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_row(wn_list, 12, 0);
+  lv_obj_add_flag(wn_list, RTL_KEEP);  // filled by open_whats_new, in the panel's language
+  lv_obj_set_style_base_dir(wn_list, LV_BASE_DIR_LTR, 0);  // so END below is the right-hand side
   lv_obj_t *ok = box(dialog, dw - pad - 200, 380 - pad - 56, 200, 56, 0xFFFFFF, 28);
   lv_obj_center(text(ok, "Nice!", &inter_20b, hex(0x000000)));
   pressable(ok);
@@ -1964,6 +1959,21 @@ void open_whats_new() {
   char title[64];
   snprintf(title, sizeof title, tr("What's new in %s \xe2\x9c\xa8"), FW_VERSION);
   set_text(wn_title, title);
+  // The highlights come from the release notes, which are written in English and in Arabic.
+  const bool ar = i18n::rtl() && WHATS_NEW_AR[0];
+  lv_obj_clean(wn_list);
+  lv_obj_set_style_flex_cross_place(wn_list, ar ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START, 0);
+  static char all[900];
+  snprintf(all, sizeof all, "%s", ar ? WHATS_NEW_AR : WHATS_NEW);
+  for (char *line = strtok(all, "\n"); line; line = strtok(nullptr, "\n")) {
+    char buf[200];
+    lv_obj_t *l = lv_label_create(wn_list);
+    lv_obj_set_style_text_font(l, &inter_20, 0);
+    lv_obj_set_style_text_color(l, hex(SUB), 0);
+    lv_obj_set_style_base_dir(l, ar ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR, 0);
+    lv_obj_add_flag(l, RTL_KEEP);
+    lv_label_set_text(l, emoji::map(line, buf, sizeof buf));
+  }
   lv_obj_move_foreground(wn_layer);
   show(wn_layer, true);
 }

@@ -127,8 +127,8 @@ jobs:
             # friendly: emoji headings, what changed for the person at the panel);
             # otherwise the list of changes.
             NOTES=$(sed '/^<!--/,/-->/d' .github/release-notes.md 2>/dev/null | sed '/./,$!d')
-            if [ "$BETA" = true ]; then echo "> [!WARNING]"; echo "> 🧪 **Beta.** Offered only to panels with **Beta updates** on. It may have rough edges."; echo; fi
-            echo "## ☕ What's new in $VER"
+            if [ "$BETA" = true ]; then echo "> [!WARNING]"; echo "> 🧪 **Beta.** Offered only to panels with **Beta updates** on. It may have rough edges."; echo ">"; echo "> 🧪 **إصدار تجريبي.** يُعرض فقط على الشاشات التي فُعّلت فيها **تحديثات تجريبية**، وقد لا يكون مصقولًا تمامًا."; echo; fi
+            echo "## ☕ What's new in $VER · الجديد في $VER"
             echo
             if [ -n "$NOTES" ]; then
               echo "$NOTES"
@@ -139,14 +139,7 @@ jobs:
             echo
             echo "---"
             echo
-            echo "## 📦 Which file do I need?"
-            echo
-            echo "| File | How to install it | Your settings |"
-            echo "|---|---|---|"
-            echo "| 🛜 \`xbloom-panel-doubleshot-UPDATE-WiFi-or-USB.bin\` | **Wi-Fi:** on the panel, **Settings → Software update**, then upload this file from your phone. (USB also works, written at address \`0x10000\`.) | ✅ Kept |"
-            echo "| 🔌 \`xbloom-panel-doubleshot-FULL-USB-ONLY.bin\` | **USB cable only**, written at address \`0x0\` (first install, or to recover a panel). | ⚠️ Reset (Wi-Fi and xBloom login) |"
-            echo
-            echo "> ⛔ **Never upload the FULL-USB-ONLY file on the panel's Wi-Fi update page.** It is a whole-flash image for USB and won't work as a Wi-Fi update."
+            cat .github/release-files.md  # which file to use, in English and Arabic
             echo
             echo "SHA-256:"
             echo '```'

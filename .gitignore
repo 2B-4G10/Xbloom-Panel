@@ -7,3 +7,4 @@ dependencies.lock
 .dummy/
 /CMakeLists.txt
 sim/out/
+__pycache__/

@@ -3,6 +3,9 @@ Notes for the next release, written for the people using the panel. The weekly
 release puts them on the release page. A beta adds them to BETA-CHANGELOG.md and
 keeps them here; the stable release adds them to CHANGELOG.md, then empties this file.
 Keep it friendly and short: an emoji heading per change, a line or two each.
+Write every release in English, then in Arabic inside <div dir="rtl" lang="ar"> ... </div>,
+with the same sections and bullets (the panel's What's new pop-up reads both).
+Don't use a line of just --- (the changelog tools drop it).
 Example:
 
 ### 🍓 New starter recipe
@@ -22,7 +25,8 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 ### 🛠️ Improved
 - 🇸🇦 **The clock speaks Arabic.** With the panel in Arabic, the idle clock shows the day and month, the Hijri date and the next prayer in Arabic letters, still drawn in dots: **الاثنين ٢ نوفمبر**, **٢٢ جمادى الأولى ١٤٤٨**, **الظهر ١١:٣٧**. The big time uses Arabic digits too when you've chosen them.
 - 📱 **Phone pages in Arabic.** The Wi-Fi setup page and the update page open in Arabic, right to left, when the panel is in Arabic.
-- 🔤 **Tidier Arabic screens.** English names, like recipes and Wi-Fi networks, now sit on the right like the Arabic around them. The timer wheels use Arabic digits with ص / م first, the hotspot line on the QR screen reads in order, and messages from your xBloom account and from updates are in Arabic too.
+- 🔤 **Tidier Arabic screens.** English names, like recipes and Wi-Fi networks, now sit on the right like the Arabic around them. The timer wheels use Arabic digits with ص / م first, the network and password on the QR screen sit on two clear lines, and messages from your xBloom account and from updates are in Arabic too. Brand names on the Double Shot page now show in full.
+- 🎁 **What's new in your language.** The pop-up after an update lists the changes in Arabic when the panel is in Arabic.
 
 ### 🐞 Fixed
 - With **العربية · وحدات إنجليزية**, some times and dates read backwards (**41:4 ص** for 4:41 AM, **15'03''** for 3 min 15 s). They now read the right way round.
@@ -36,3 +40,38 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 
 ### 🔄 Updating
 **Settings → Software update → Install**, or just tap **Ok** when the panel asks. This is a **beta**: it reaches panels with **Beta updates** on first.
+
+<div dir="rtl" lang="ar">
+
+**🇸🇦 بالعربية**
+
+> [!TIP]
+> **ستة أشياء جديدة لتجربتها.** كل جديد متوقف أو بعيد عن الطريق حتى تبحث عنه، فتبدو شاشتك وتعمل كما كانت.
+
+### ✨ جديد
+- 📜 **سجل التحضير، مع حضّرها مجددًا.** **الوصفات ← السجل** يحفظ آخر ٣٠ تحضيرًا: متى، وكم غرامًا، وكم ماءً، وكم استغرق. المس **حضّرها مجددًا** فتُحمَّل الوصفة مباشرة على الآلة، ثم تسألك عن كوبك كالمعتاد.
+- 📱 **إعداد الواي فاي من جوالك.** **الإعدادات ← الواي فاي ← الإعداد من جوالك** تعرض رمزي QR. امسح الأول للاتصال بشبكة الشاشة الخاصة، ثم الثاني (أو انتظر فقط، فمعظم الجوالات تفتحه بنفسها) لتختار شبكة بيتك وتكتب كلمة مرورها في جوالك بدل الشاشة الصغيرة. شبكة الشاشة تأخذ كلمة مرور جديدة كل مرة، وتُغلق بنفسها بعد اتصالك.
+- 🌙 **ساعة ألطف ليلًا.** **الإعدادات ← خيارات الساعة ← ليلًا** (من ١١ م إلى ٦ ص): أبقِ الساعة كالنهار، أو **اجعلها خافتة** جدًا لغرفة نوم أو مطبخ مظلم، أو أطفئ الشاشة.
+- 🕌 **التاريخ الهجري ومواقيت الصلاة على الساعة.** في **خيارات الساعة** أيضًا: اعرض التاريخ الهجري بتقويم أم القرى والصلاة القادمة تحت ساعة الانتظار. اختر مدينتك من ٢١ مدينة في أنحاء السعودية، والشاشة تعرض أيضًا كل مواقيت صلاة اليوم.
+- ☁️ **انسخ إعداداتك احتياطيًا في xBloom.** **الإعدادات ← حساب xBloom ← نسخ احتياطي** يحفظ خيارات الشاشة والساعة ومدينة الصلاة واللغة والتحديث. و**استعادة** يعيدها، والشاشة الجديدة أو المعاد ضبطها المسجّلة بالحساب نفسه تعرض استعادتها بنفسها.
+- ⏰ **مؤقتات تحضير في كل وصفة.** افتح أي وصفة والمس **المؤقت** في الأعلى: اختر وقتًا من العجلات، وأيام الأسبوع إن شئت، ثم **حفظ**. ضع البن وكوبك على الميزان مسبقًا، فتبدأ الشاشة التحضير بنفسها في ذلك الوقت، دون سؤال "ضع كوبك". لا تختر أيامًا ليحضّر مرة واحدة، أو اختر أيامًا ليتكرر كل أسبوع، وأضف مؤقتات أخرى لأيام وأوقات مختلفة (مثلًا ٦:٣٠ ص من الأحد إلى الخميس، و٨:٠٠ ص الجمعة والسبت). يظهر جرس والوقت القادم في شريط الحالة، والزر يعدّ تنازليًا: **٦:٣٠ ص · بعد ٨ س و٣٠ د**. المسه لترى مؤقتات الوصفة أو تغيّرها أو تحذفها. يعمل مع كل وصفة، ومنها ما تضيفه لاحقًا.
+
+### 🛠️ تحسينات
+- 🇸🇦 **الساعة تتكلم العربية.** حين تكون الشاشة بالعربية، تعرض ساعة الانتظار اليوم والشهر والتاريخ الهجري والصلاة القادمة بحروف عربية، مرسومة بالنقاط كذلك: **الاثنين ٢ نوفمبر**، **٢٢ جمادى الأولى ١٤٤٨**، **الظهر ١١:٣٧**. والوقت الكبير بالأرقام العربية أيضًا إن اخترتها.
+- 📱 **صفحات الجوال بالعربية.** صفحة إعداد الواي فاي وصفحة التحديث تُفتحان بالعربية، من اليمين إلى اليسار، حين تكون الشاشة بالعربية.
+- 🔤 **شاشات عربية أكثر ترتيبًا.** الأسماء الإنجليزية، كالوصفات وشبكات الواي فاي، صارت على اليمين مثل النص العربي حولها. عجلات المؤقت بأرقام عربية مع ص / م أولًا، واسم الشبكة وكلمة المرور في شاشة QR على سطرين واضحين، ورسائل حساب xBloom والتحديثات بالعربية أيضًا. وأسماء العلامات في صفحة دبل شوت صارت تظهر كاملة.
+- 🎁 **ما الجديد بلغتك.** النافذة التي تظهر بعد التحديث تعرض ما تغيّر بالعربية حين تكون الشاشة بالعربية.
+
+### 🐞 إصلاحات
+- مع **العربية · وحدات إنجليزية**، كانت بعض الأوقات والتواريخ تظهر معكوسة (**41:4 ص** بدل 4:41 ص، و**15'03''** بدل ٣ دقائق و١٥ ثانية). صارت تظهر بالترتيب الصحيح.
+
+### 💡 معلومة مفيدة
+- النسخة الاحتياطية محفوظة في حساب xBloom كوصفة اسمها **xBloom Panel settings**. الشاشة تخفيها، وتطبيق xBloom يعرضها بين وصفاتك. من فضلك لا تحضّرها ولا تحذفها هناك.
+- مواقيت الصلاة تتبع طريقة أم القرى المعتمدة في السعودية (الفجر عند ١٨٫٥°، والعشاء بعد المغرب بـ٩٠ دقيقة، و١٢٠ في رمضان).
+- إن كان **الإطفاء ليلًا** مفعّلًا لديك، فلا شيء يتغير: صار اسمه **ليلًا ← إطفاء الشاشة**.
+- حتى ٨ مؤقتات لكل وصفاتك. تحتفظ بأوقاتها بعد إعادة التشغيل أو انقطاع الكهرباء. وإن لم تكن آلة xBloom متصلة عند حلول الوقت، تواصل الشاشة المحاولة ١٥ دقيقة، ثم تخبرك أنها لم تحضّر. المؤقت المتكرر يحضّر في كل يوم ضُبط عليه، فاملأ البن في الليلة السابقة أو احذف المؤقت.
+
+### 🔄 التحديث
+**الإعدادات ← تحديث البرنامج ← تثبيت**، أو المس **موافق** فقط عندما تسألك الشاشة. هذا إصدار **تجريبي**: يصل أولًا إلى الشاشات التي فُعّلت فيها **تحديثات تجريبية**.
+
+</div>

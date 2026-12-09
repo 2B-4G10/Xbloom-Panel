@@ -1,5 +1,6 @@
 # Puts the hand-written notes in .github/release-notes/<tag>.md on that release's
-# page as its "What's new" (the file table and checksums stay). Tag "all" updates
+# page as its "What's new", with the file table from .github/release-files.md (the
+# checksums stay). Tag "all" updates
 # every release that has a notes file.
 name: Release notes
 
@@ -29,7 +30,7 @@ jobs:
           for f in $FILES; do
             t=$(basename "$f" .md)
             gh release view "$t" --json body --jq .body > old.md || { echo "::warning::no release $t"; continue; }
-            { cat "$f"; echo; echo "---"; echo; sed -n '/^## 📦/,$p' old.md; } > new.md
+            { cat "$f"; echo; echo "---"; echo; cat .github/release-files.md; echo; sed -n '/^SHA-256:/,$p' old.md; } > new.md
             gh release edit "$t" --notes-file new.md
             echo "updated $t"
           done

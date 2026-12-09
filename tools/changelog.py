@@ -18,7 +18,8 @@ root = pathlib.Path(__file__).resolve().parent.parent
 REPO = os.environ.get("GITHUB_REPOSITORY", "2B-4G10/Xbloom-Panel")
 STABLE_FILE = root / "CHANGELOG.md"
 BETA_FILE = root / "BETA-CHANGELOG.md"
-PENDING = "⏳ **Beta only, for now:** offered to panels with **Beta updates** on."
+PENDING = ("⏳ **Beta only, for now:** offered to panels with **Beta updates** on. · "
+           "**تجريبي حاليًا:** يصل فقط إلى الشاشات التي فُعّلت فيها **تحديثات تجريبية**.")
 
 
 def url(tag):
@@ -47,6 +48,7 @@ def body(notes, stable):
             continue
         if stable:  # a promoted beta: drop the "this is a beta" remark from its notes
             line = re.sub(r"\s*This is a \*\*beta\*\*[^.]*\.", "", line)
+            line = re.sub(r"\s*هذا إصدار \*\*تجريبي\*\*[^.]*\.", "", line)
         out.append(line)
     return "\n".join(out).strip() + "\n"
 
@@ -94,9 +96,11 @@ def stable(tag, notes):
             newer = True
             return m.group(0)
         if t == tag:
-            done = f"✅ **Now stable:** promoted on {today()}, so every panel gets it. Its notes are in the [changelog](CHANGELOG.md)."
+            done = (f"✅ **Now stable:** promoted on {today()}, so every panel gets it. Its notes are in the [changelog](CHANGELOG.md). · "
+                    f"**صار مستقرًا:** في {today()}، فيصل إلى كل الشاشات. ملاحظاته في [سجل التغييرات](CHANGELOG.md).")
         else:
-            done = f"✅ **Released to everyone** in [{ver} · build {build}]({url(tag)}) on {today()}. See the [changelog](CHANGELOG.md)."
+            done = (f"✅ **Released to everyone** in [{ver} · build {build}]({url(tag)}) on {today()}. See the [changelog](CHANGELOG.md). · "
+                    f"**وصل إلى الجميع** في [{ver} · build {build}]({url(tag)}) في {today()}. راجع [سجل التغييرات](CHANGELOG.md).")
         return f"<!-- status:{t} -->\n> {done}"
     BETA_FILE.write_text(re.sub(r"<!-- status:(\S+) -->\n> " + re.escape(PENDING), mark, beta_text), encoding="utf-8")
     save_notes(tag, notes)
