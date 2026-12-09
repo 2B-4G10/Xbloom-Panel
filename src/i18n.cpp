@@ -570,9 +570,18 @@ const char *western_digits(const char *in, char *buf, size_t n) {
     const Dir run = prev == LTR ? LTR : next != NONE ? next : RTL;
     const size_t len = q - start;
     if (o + len + 1 >= n) return in;
+    // Minute and second marks after a time (03'15''): in a right-to-left run they are
+    // written first so they are drawn after the number, as in 03'15''.
+    size_t marks = 0;
+    while (q[marks] == '\'') ++marks;
+    if (run == RTL && marks) {
+      if (!put(q, marks)) return in;
+      if (o + len + 1 >= n) return in;
+      q += marks;
+    }
     if (run == RTL && groups > 1) {
       // Write the groups last first, each separator between the same two groups.
-      const char *end = q;
+      const char *end = start + len;
       while (end > start) {
         const char *g = end;
         while (g > start && !strchr(seps, g[-1])) --g;
@@ -631,6 +640,9 @@ const char *localize(const char *in, char *buf, size_t n) {
         } else if (q[1] >= '0' && q[1] <= '9' && strchr(".:,/-'", *q) && *q) {
           static const char *const sep[] = {"\xD9\xAB", ":", ",", "/", "-", "'"};  // "." -> Arabic decimal mark
           tok[k++] = sep[strchr(".:,/-'", *q) - ".:,/-'"];
+          ++q;
+        } else if (*q == '\'') {  // the minute and second marks after a time: 03'15''
+          tok[k++] = "'";
           ++q;
         } else {
           break;
