@@ -61,10 +61,10 @@ if [ "$out" = "$(printf 'ok=1 n=30 first=Recipe 34 ☕ last=Recipe 5 ☕\nagain=
 else
   echo "FAILED    history"; echo "$out"; fail=1
 fi
-# Brew timer: the next 6:30 in Riyadh time, due / missed, save/load.
+# Brew timers: next start in Riyadh time on chosen days, due / missed, save/load, old file.
 g++ -O1 -w -std=c++17 -I include -I "$JSON" test_native/brew_timer_test.cpp src/brew_timer.cpp -o "$WORK/brew_timer"
 out=$("$WORK/brew_timer")
-if [ "$out" = "$(printf '6:30 tomorrow: 30600\n23:15 tonight: 4500\n22:00 now: 86400\n2:30 after midnight: 16200\ndue: 0 1 1 2\nnone: 0\nok=1 same=1 name=🍯 Honey Morning\ndaily=1 next=86400 345600\nbad=0')" ]; then
+if [ "$out" = "$(printf 'weekday: 2\n6:30 tomorrow: 30600\n23:15 tonight: 4500\n22:00 now: 86400\nweekend: 203400\nweekdays: 30600\ntuesdays: 549000\nonce: 30600\ndue: 0 1 1 2\nsoonest: 9\nok=1 n=8 same=1 last=🍯 Honey 7\nv1: n=1 6:30 days=127\nbad=0')" ]; then
   echo "ok        brew timer"
 else
   echo "FAILED    brew timer"; echo "$out"; fail=1

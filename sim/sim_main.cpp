@@ -150,10 +150,12 @@ int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "timer")) {
     ev(UiEvType::Link, 3, 0, "XBLOOM 381"); run(500);
     int honey = ui::sim_find("🍯 Honey Morning");
-    ui::sim_show(42, honey); run(800); save("tm_sheet.ppm");
+    ui::sim_show(42, honey); run(800); save("tm_first.ppm");
+    ui::sim_show(45, honey); run(200);
     ui::sim_show(43, honey); run(800); save("tm_set.ppm");
-    ui::sim_show(42, honey); run(800); save("tm_sheet_on.ppm");
-    ui::sim_show(43, honey); run(300);
+    ui::sim_show(42, honey); run(800); save("tm_list.ppm");
+    ui::sim_show(46, honey); run(800); save("tm_edit.ppm");
+    ui::sim_show(45, honey); run(200);
     ui::sim_show(44, honey); run(800); save("tm_loading.ppm");
     ev(UiEvType::CmdResult, (int)BleCmdType::Load, 0, ""); run(800); save("tm_started.ppm");
     return 0;

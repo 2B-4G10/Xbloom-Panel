@@ -17,7 +17,7 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - 🌙 **A gentler clock at night.** **Settings → Clock options → At night** (11 PM to 6 AM): keep the clock as by day, **dim it** right down for a dark bedroom or kitchen, or turn the screen off.
 - 🕌 **Hijri date and prayer times on the clock.** Also in **Clock options**: show the Umm al-Qura Hijri date and the next prayer under the idle clock. Pick your city from 21 across Saudi Arabia; the screen also lists all of today's prayer times.
 - ☁️ **Back up your settings to xBloom.** **Settings → xBloom account → Back up** saves your screen, clock, prayer city, language and update choices. **Restore** brings them back, and a new or reset panel signed in to the same account offers to restore them by itself.
-- ⏰ **Brew timer on every recipe.** Open any recipe and tap **Timer** at the top, pick a time on the wheels and tap **Set timer**. Put the beans in and your cup on the scale the night before, and the panel starts the brew by itself at that time, with no "Place your cup" question. A bell and the time sit in the status bar while it's waiting, and the button counts down: **6:30 AM · in 8 h 30 min**. Switch on **Every day** to have it brew at the same time each morning. Tap it again to change the time or **Turn off**. Works for every recipe, including ones you add later.
+- ⏰ **Brew timers on every recipe.** Open any recipe and tap **Timer** at the top: pick a time on the wheels and, if you like, the days of the week, then **Save**. Put the beans in and your cup on the scale beforehand, and the panel starts the brew by itself at that time, with no "Place your cup" question. Pick no days to brew once, or days to repeat every week, and add more timers for other days and times (say 6:30 AM Sun-Thu and 8:00 AM Fri Sat). A bell and the next time sit in the status bar, and the button counts down: **6:30 AM · in 8 h 30 min**. Tap it to see, change or delete a recipe's timers. Works for every recipe, including ones you add later.
 
 ### 🛠️ Improved
 - 🇸🇦 **The clock speaks Arabic.** With the panel in Arabic, the idle clock shows the day and month, the Hijri date and the next prayer in Arabic letters, still drawn in dots: **الاثنين ٢ نوفمبر**, **٢٢ جمادى الأولى ١٤٤٨**, **الظهر ١١:٣٧**. The big time uses Arabic digits too when you've chosen them.
@@ -32,7 +32,7 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - Prayer times follow the Umm al-Qura method used across Saudi Arabia (Fajr at 18.5°, Isha 90 minutes after Maghrib, 120 in Ramadan).
 - If you had **Off at night** on, nothing changes: it's now **At night → Screen off**.
 
-- The brew timer runs one recipe at a time; setting another moves the timer to it. It keeps its time through a restart or a power cut. If the xBloom isn't connected when the time comes, the panel keeps trying for 15 minutes, then tells you it didn't brew. An **Every day** timer still brews when its time comes, so refill the beans each night or turn it off.
+- Up to 8 timers across all your recipes. They keep their times through a restart or a power cut. If the xBloom isn't connected when a time comes, the panel keeps trying for 15 minutes, then tells you it didn't brew. A repeating timer brews on every day it's set for, so refill the beans the night before or delete the timer.
 
 ### 🔄 Updating
 **Settings → Software update → Install**, or just tap **Ok** when the panel asks. This is a **beta**: it reaches panels with **Beta updates** on first.
