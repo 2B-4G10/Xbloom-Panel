@@ -160,6 +160,10 @@ int main(int argc, char **argv) {
     ev(UiEvType::CmdResult, (int)BleCmdType::Load, 0, ""); run(800); save("tm_started.ppm");
     return 0;
   }
+  if (argc > 1 && !strcmp(argv[1], "bidi")) {  // mixed Arabic and Latin text, right to left
+    ui::sim_show(90, 0); run(500); save("bidi.ppm");
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "emoji")) {
     ev(UiEvType::Link, 3, 0, "XBLOOM 381"); run(500);
     int berry = ui::sim_find("🍓 Berry Bomb");

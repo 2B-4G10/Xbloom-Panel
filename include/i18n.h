@@ -20,4 +20,6 @@ const char *tr(const char *en);
 // "95°C" -> "٩٥°م". Text with other Latin letters (names, Wi-Fi networks, emails) or
 // addresses like "192.168.1.50" comes back unchanged. Returns `in` or `buf`.
 const char *localize(const char *in, char *buf, size_t n);
+// True when the text holds an Arabic letter: such a label reads right to left.
+bool has_arabic(const char *t);
 }  // namespace i18n

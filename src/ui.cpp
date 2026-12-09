@@ -121,12 +121,15 @@ void refit(lv_obj_t *l);
 // units when chosen, and only handed to LVGL when it actually changed (each change
 // redraws, and redraws share PSRAM bandwidth with the display; redrawing the clock
 // and status bar several times a second caused line glitches).
+void text_dir(lv_obj_t *l);
+void text_dir(lv_obj_t *l, bool settling);
 void set_text(lv_obj_t *l, const char *t) {
   static char with_emoji[256], localized[256];
   t = i18n::localize(emoji::map(tr(t), with_emoji, sizeof with_emoji), localized, sizeof localized);
   const char *now = lv_label_get_text(l);
   if (now && t && strcmp(now, t) == 0) return;
   lv_label_set_text(l, t);
+  text_dir(l);
   if (lv_obj_get_user_data(l) && lv_obj_check_type(l, &lv_label_class)) refit(l);  // see fit_text()
 }
 
@@ -174,9 +177,7 @@ void rtl_settle(lv_obj_t *o) {
     if (x != 0 && !LV_COORD_IS_PCT(x)) lv_obj_set_style_x(o, -x, 0);
   }
   if (!lv_obj_check_type(o, &lv_label_class)) return;
-  // Each label reads in the direction of its own text: Arabic right to left, while
-  // "9:25" or "80ml" stay left to right (in an RTL paragraph they'd read "25:9", "ml80").
-  lv_obj_set_style_base_dir(o, LV_BASE_DIR_AUTO, 0);
+  text_dir(o, true);
   const lv_text_align_t ta = (lv_text_align_t)lv_obj_get_style_text_align(o, 0);
   // A label of a set width holding Latin text (a recipe or network name) would sit on
   // the left of its box: it goes to the right, like the Arabic text around it.
@@ -186,6 +187,20 @@ void rtl_settle(lv_obj_t *o) {
   else if (ta == LV_TEXT_ALIGN_RIGHT) lv_obj_set_style_text_align(o, LV_TEXT_ALIGN_LEFT, 0);
   swap_chevron(o);
 }
+
+using i18n::has_arabic;
+
+// Each label reads in the direction of its text. With any Arabic in it, right to left, so
+// "Apple Home و Alexa" or "xBloom حساب" keep their order even though they start with a
+// Latin word. Otherwise by its first letter, so "9:25" or "80ml" stay left to right (in an
+// RTL paragraph they'd read "25:9", "ml80"). A label set to LTR on purpose stays LTR.
+void text_dir(lv_obj_t *l, bool settling) {
+  if (!rtl || !lv_obj_check_type(l, &lv_label_class) || lv_obj_has_flag(l, RTL_KEEP)) return;
+  if (!settling && (!lv_obj_has_flag(l, RTL_DONE) || lv_obj_get_style_base_dir(l, 0) == LV_BASE_DIR_LTR)) return;
+  const lv_base_dir_t d = has_arabic(lv_label_get_text(l)) ? LV_BASE_DIR_RTL : LV_BASE_DIR_AUTO;
+  if (lv_obj_get_style_base_dir(l, 0) != d) lv_obj_set_style_base_dir(l, d, 0);
+}
+void text_dir(lv_obj_t *l) { text_dir(l, false); }
 
 // An object and everything in it. Only plain containers are entered: a widget's own
 // parts (a text field's label, ...) are placed by the widget.
@@ -1007,7 +1022,8 @@ int chosen(lv_event_t *e) { return (int)lv_dropdown_get_selected((lv_obj_t *)lv_
 // A compact dark drop-down at the right of a row.
 lv_obj_t *dropdown(lv_obj_t *in_row, const char *options, lv_event_cb_t changed) {
   lv_obj_t *d = lv_dropdown_create(in_row);
-  lv_dropdown_set_options(d, tr(options));  // copies and joins Arabic letters (the static version does not)
+  static char localized[512];  // the numbers in the chosen digits, placed for right-to-left reading
+  lv_dropdown_set_options(d, i18n::localize(tr(options), localized, sizeof localized));  // copies and joins Arabic letters (the static version does not)
   lv_obj_set_size(d, 140, 38);
   lv_obj_align(d, LV_ALIGN_RIGHT_MID, -12, 0);
   lv_obj_set_style_bg_color(d, hex(0x2C2C2E), 0);
@@ -2824,21 +2840,27 @@ void build_timer_sheet() {
   const int wh = 150;
   lv_obj_t *wheels = group(tm_edit_view, pad, body_y + 8, 300, wh);  // moves to the right in Arabic; its insides don't
   lv_obj_set_style_base_dir(wheels, LV_BASE_DIR_LTR, 0);
-  static std::string minutes;
-  if (minutes.empty())
-    for (int m = 0; m < 60; m += 5) {
-      char s[4];
-      snprintf(s, sizeof s, "%02d", m);
-      if (!minutes.empty()) minutes += "\n";
-      minutes += s;
-    }
-  tm_hour = wheel(wheels, "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12", 0, 84, LV_ROLLER_MODE_INFINITE);
+  // The numbers in Arabic digits when chosen. Arabic puts AM / PM first, on the left
+  // (it reads "٦:٣٠ ص" right to left); hour : minute stay left to right.
+  static std::string hours, minutes;
+  hours.clear();
+  minutes.clear();
+  for (int i = 0; i < 12; ++i) {
+    char s[8], buf[24];
+    snprintf(s, sizeof s, "%d", i + 1);
+    hours += (i ? "\n" : "") + std::string(i18n::localize(s, buf, sizeof buf));
+    snprintf(s, sizeof s, "%02d", i * 5);
+    minutes += (i ? "\n" : "") + std::string(i18n::localize(s, buf, sizeof buf));
+  }
+  const bool ampm_first = rtl;
+  const int hx = ampm_first ? 108 : 0, ax = ampm_first ? 0 : 204;
+  tm_hour = wheel(wheels, hours.c_str(), hx, 84, LV_ROLLER_MODE_INFINITE);
   lv_obj_t *colon = text(wheels, ":", &inter_34b, hex(TEXT));
-  lv_obj_set_pos(colon, 90, wh / 2 - 22);
-  tm_min = wheel(wheels, minutes.c_str(), 108, 84, LV_ROLLER_MODE_INFINITE);
+  lv_obj_set_pos(colon, hx + 90, wh / 2 - 22);
+  tm_min = wheel(wheels, minutes.c_str(), hx + 108, 84, LV_ROLLER_MODE_INFINITE);
   static std::string ampm;
   ampm = std::string(tr("AM")) + "\n" + tr("PM");
-  tm_ampm = wheel(wheels, ampm.c_str(), 204, 92, LV_ROLLER_MODE_NORMAL);
+  tm_ampm = wheel(wheels, ampm.c_str(), ax, 92, LV_ROLLER_MODE_NORMAL);
   lv_obj_add_flag(colon, RTL_KEEP);
   for (lv_obj_t *r : {tm_hour, tm_min, tm_ampm}) {
     lv_obj_add_flag(r, RTL_KEEP);
@@ -4391,6 +4413,35 @@ void sim_show(int which, int recipe) {
         if (i == 4) lv_obj_set_style_base_dir(l, LV_BASE_DIR_AUTO, 0);
         lv_obj_set_pos(l, 16, y);
         y += i < 2 ? 40 : 56;
+      }
+      lv_screen_load(scr);
+      break;
+    }
+    case 90: {  // RTL test card: mixed text in an Arabic panel (sim only)
+      lv_obj_t *scr = new_screen(BG);
+      lv_obj_set_style_base_dir(scr, LV_BASE_DIR_LTR, 0);
+      static const char *const lines[] = {
+          "1:17   |   200ml   |   15g   |   3 \xD8\xB5\xD8\xA8\xD9\x91\xD8\xA7\xD8\xAA",
+          "6:30 AM \xC2\xB7 \xD8\xA8\xD8\xB9\xD8\xAF 20 \xD8\xB3",
+          "3 pours  |  240 ml",
+          "Mon 2 Nov",
+          "Apple Home \xD9\x88 Alexa",
+          "\xD8\xA8\xD8\xB9\xD8\xAF 20 \xD8\xB3 \xD9\x88" "18 \xD8\xAF",
+          "6:30 \xD8\xB5",
+          "\xD8\xA7\xD9\x84\xD8\xB8\xD9\x87\xD8\xB1 11:37",
+          "\xD8\xA7\xD9\x84\xD8\xB4\xD8\xA8\xD9\x83\xD8\xA9 xBloom-Panel-3F2A"};
+      int y = 16;
+      for (const char *t : lines) {
+        lv_obj_t *l = lv_label_create(scr);
+        lv_obj_set_style_text_font(l, &inter_20, 0);
+        lv_obj_set_style_text_color(l, hex(TEXT), 0);
+        set_text(l, t);
+        lv_obj_set_style_base_dir(l, LV_BASE_DIR_RTL, 0);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_width(l, 760);
+        lv_obj_add_flag(l, RTL_KEEP);
+        lv_obj_set_pos(l, 20, y);
+        y += 44;
       }
       lv_screen_load(scr);
       break;

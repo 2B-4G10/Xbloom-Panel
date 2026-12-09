@@ -1,5 +1,7 @@
 // UI translations. Each English string used on screen maps to its Arabic text.
-// Format strings keep the same printf specifiers, in the same order.
+// Format strings keep the same printf specifiers, in the same order. Numbers are written
+// with Western digits: localize() turns them into Arabic ones when chosen, in the order
+// LVGL needs (a "١٠" typed here would show as "٠١").
 #include "i18n.h"
 
 #include <stdint.h>
@@ -41,7 +43,7 @@ Entry table[] = {
   {"Not saved to account", "غير محفوظة في الحساب"},
   {"Recipes saved from share links appear here.", "الوصفات المحفوظة من روابط المشاركة تظهر هنا."},
   {"Sign in under Settings to bring in your recipes.", "سجّل الدخول من الإعدادات لجلب وصفاتك."},
-  {"1:%g-%.0fml   |   %gg   |   %d Pours", "1:%g-%.0fml   |   %gg   |   %d صبّات"},
+  {"1:%g-%.0fml   |   %gg   |   %d Pours", "1:%g   |   %.0fml   |   %gg   |   %d صبّات"},
 
   // Settings
   {"CONNECTION", "الاتصال"},
@@ -52,7 +54,7 @@ Entry table[] = {
   {"SCREEN", "الشاشة"},
   {"Clock when idle", "الساعة عند الخمول"},
   {"Sleep after", "إطفاء الشاشة بعد"},
-  {"1 min\n3 min\n5 min\n10 min\nNever", "دقيقة\n٣ دقائق\n٥ دقائق\n١٠ دقائق\nأبدًا"},
+  {"1 min\n3 min\n5 min\n10 min\nNever", "دقيقة\n3 دقائق\n5 دقائق\n10 دقائق\nأبدًا"},
   {"Clock colour", "لون الساعة"},
   {"Brightness", "السطوع"},
   {"What's new in %s \xe2\x9c\xa8", "الجديد في %s \xe2\x9c\xa8"},
@@ -386,7 +388,7 @@ Entry table[] = {
    "لا توجد مؤقتات بعد. أضف مؤقتًا لتُحضَّر هذه الوصفة تلقائيًا، مرة واحدة أو في الأيام التي تختارها."},
   {"Close", "إغلاق"},
   {"+  Add timer", "+  إضافة مؤقت"},
-  {"Up to 8 timers: delete one first", "حتى ٨ مؤقتات: احذف واحدًا أولًا"},
+  {"Up to 8 timers: delete one first", "حتى 8 مؤقتات: احذف واحدًا أولًا"},
   {"Brews at %s, %s.", "التحضير الساعة %s، %s."},
   {"The panel needs the time first: connect it to Wi-Fi", "تحتاج الشاشة إلى الوقت أولًا: صِلها بالواي فاي"},
   {"%s didn't brew at %s: the xBloom wasn't connected.", "لم تُحضَّر %s الساعة %s: لم تكن xBloom متصلة."},
@@ -449,37 +451,65 @@ namespace {
 enum Dir { NONE, LTR, RTL };
 
 // The direction of the strong letter at p (Latin or Arabic), or NONE.
+// U+202E. LVGL's bidi pass counts it as a right-to-left letter, and draws nothing for it.
+const char *const RLO = "\xE2\x80\xAE";
+
 Dir strong(const char *p) {
   const uint8_t c = (uint8_t)*p;
   if ((c | 32) >= 'a' && (c | 32) <= 'z') return LTR;
   if (c >= 0xD8 && c <= 0xDB) return RTL;  // U+0600-06FF, Arabic letters and digits
+  if (!strncmp(p, RLO, 3)) return RTL;     // LVGL takes it for an Arabic letter
   return NONE;
 }
 
-// Western digits in Arabic text. LVGL's bidi pass keeps a run of digits (with . and ,)
-// in order but, in a right-to-left run, reverses the groups around ":", "/", "-" and
-// "'": "4:41 ص" came out "41:4 ص". So in such a run the groups are written back to
-// front here, and come out in the right order. Which run a number lands in follows
-// LVGL's own rules (lv_bidi.c, get_next_run).
+// Western digits in Arabic text, which ui.cpp lays out right to left (any text with
+// Arabic in it). LVGL's bidi pass (lv_bidi.c) needs three things done for it here:
+//  - A number in a right-to-left run comes out with its groups around ":", "/", "-" and
+//    "'" reversed ("4:41 ص" read "41:4 ص"), so there the groups are written back to front.
+//  - Whatever comes before a line's first letter ("1:17  |  200" in "1:17  |  200ml ...")
+//    is reversed as one right-to-left piece, mixing up the numbers in it. Such a line
+//    starts with an invisible right-to-left mark (RLO), so the numbers keep their runs.
+//  - Left-to-right pieces between separators ("200ml  |  15g") would join into one run
+//    and read left to right as a whole. A mark after each "|" and "·" keeps them apart,
+//    so the pieces follow each other right to left, like the Arabic around them.
 const char *western_digits(const char *in, char *buf, size_t n) {
-  Dir base = NONE;
-  for (const char *p = in; *p && base == NONE; ++p) base = strong(p);
-  if (base != RTL) {  // left-to-right text needs nothing, unless Arabic follows a number
-    bool arabic = false;
-    for (const char *p = in; *p; ++p) arabic |= strong(p) == RTL;
-    if (!arabic) return in;
-  }
+  bool arabic = false;
+  for (const char *p = in; *p && !arabic; ++p) arabic = strong(p) == RTL;
+  if (!arabic) return in;  // a left-to-right label: nothing to do
   const char *seps = ":/-'";
   size_t o = 0;
+  auto put = [&](const char *t, size_t l) {
+    if (o + l + 1 >= n) return false;
+    memcpy(buf + o, t, l);
+    o += l;
+    return true;
+  };
   Dir prev = NONE;  // the last strong letter on this line
+  bool line_start = true;
   for (const char *p = in; *p;) {
+    if (line_start) {
+      line_start = false;
+      const char *q = p;
+      while (*q && *q != '\n' && strong(q) == NONE) ++q;
+      if (q != p && !put(RLO, 3)) return in;  // the line opens with a number or a sign
+      if (q != p) prev = RTL;
+    }
     const bool digit = *p >= '0' && *p <= '9';
     if (!digit) {
-      if (*p == '\n') prev = NONE;
+      if (*p == '\n') {
+        prev = NONE;
+        line_start = true;
+      }
       const Dir d = strong(p);
       if (d != NONE) prev = d;
-      if (o + 1 >= n) return in;
-      buf[o++] = *p++;
+      const bool sep = *p == '|' || !strncmp(p, "\xC2\xB7", 2);  // "|" or "·"
+      const size_t l = !strncmp(p, "\xC2\xB7", 2) ? 2 : 1;
+      if (!put(p, l)) return in;
+      p += l;
+      if (sep && *p) {
+        if (!put(RLO, 3)) return in;
+        prev = RTL;
+      }
       continue;
     }
     // A number: groups of digits (with . and ,) joined by single separators
@@ -495,11 +525,13 @@ const char *western_digits(const char *in, char *buf, size_t n) {
       }
     }
     Dir next = NONE;
-    for (const char *r = q; *r && *r != '\n' && next == NONE; ++r) next = strong(r);
-    Dir run;
-    if (prev == LTR) run = LTR;
-    else if (prev == RTL && base != RTL) run = RTL;
-    else run = next != NONE ? next : (base == RTL ? RTL : LTR);
+    for (const char *r = q; *r && *r != '\n' && next == NONE; ++r) {
+      if ((*r == '|' || !strncmp(r, "\xC2\xB7", 2)) && r[*r == '|' ? 1 : 2]) next = RTL;  // the mark after it
+      else next = strong(r);
+    }
+    // Inside a left-to-right run the number stays in it; otherwise it starts a run of the
+    // next letter's direction, or right to left when no letter follows.
+    const Dir run = prev == LTR ? LTR : next != NONE ? next : RTL;
     const size_t len = q - start;
     if (o + len + 1 >= n) return in;
     if (run == RTL && groups > 1) {
@@ -527,10 +559,16 @@ const char *western_digits(const char *in, char *buf, size_t n) {
 const char *localize(const char *in, char *buf, size_t n) {
   if (cur == Lang::AR && !ar_units && in && *in && n >= 8) return western_digits(in, buf, n);
   if (!arabic_units() || !in || !*in || n < 8) return in;
-  int dots = 0;
-  for (const char *p = in; *p; ++p) dots += *p == '.';
-  if (dots > 1) return in;  // an address or a version number
-  if (in[0] == '+') return in;  // a phone number
+  // Text that keeps its Western digits (an address, a version, a phone number, or Latin
+  // words) still needs them placed for right-to-left reading.
+  auto as_is = [&]() { return western_digits(in, buf, n); };
+  for (const char *p = in; *p;) {  // a number with two dots: an address or a version number
+    int dots = 0;
+    while ((*p >= '0' && *p <= '9') || (*p == '.' && p[1] >= '0' && p[1] <= '9')) dots += *p++ == '.';
+    if (dots > 1) return as_is();
+    if (*p) ++p;
+  }
+  if (in[0] == '+') return as_is();  // a phone number
   size_t o = 0;
   auto put = [&](const char *t) {
     const size_t l = strlen(t);
@@ -563,7 +601,7 @@ const char *localize(const char *in, char *buf, size_t n) {
         }
       }
       while (k > 0)
-        if (!put(tok[--k])) return in;
+        if (!put(tok[--k])) return as_is();
       p = q;
       after_digit = true;
       continue;
@@ -577,20 +615,34 @@ const char *localize(const char *in, char *buf, size_t n) {
       }
     }
     if (u) {
-      if (u->spaced && after_digit && !put(" ")) return in;
-      if (!put(u->ar)) return in;
+      if (u->spaced && after_digit && !put(" ")) return as_is();
+      if (!put(u->ar)) return as_is();
       p += strlen(u->en);
       after_digit = false;
       continue;
     }
-    if (is_alpha(c)) return in;  // other Latin text: leave it as it is
+    if (is_alpha(c)) return as_is();  // other Latin text: leave it as it is
     char one[2] = {c, 0};
-    if (!put(one)) return in;
+    if (!put(one)) return as_is();
     ++p;
     after_digit = false;
   }
   buf[o] = 0;
   return buf;
+}
+
+// True when the text holds an Arabic letter.
+bool has_arabic(const char *t) {
+  for (const unsigned char *p = (const unsigned char *)t; p && *p; ++p) {
+    if (*p < 0xC0) continue;
+    uint32_t c = 0;
+    if ((*p & 0xE0) == 0xC0 && p[1]) c = ((*p & 0x1F) << 6) | (p[1] & 0x3F);
+    else if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) c = ((*p & 0x0F) << 12) | ((p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+    if ((c >= 0x0600 && c <= 0x06FF) || (c >= 0x0750 && c <= 0x077F) || (c >= 0xFB50 && c <= 0xFDFF) ||
+        (c >= 0xFE70 && c <= 0xFEFF))
+      return true;
+  }
+  return false;
 }
 
 }  // namespace i18n

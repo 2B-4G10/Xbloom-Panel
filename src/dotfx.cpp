@@ -1,6 +1,7 @@
 // Dot-matrix scenes: the idle clock, the brew-start ripple, the live brewing
 // scene and the finished cup. Each scene is a full-screen black layer holding
 // one or more dot fields (see dotfx.h) plus ordinary labels.
+#include <initializer_list>
 #include "dotfx.h"
 
 #include <Arduino.h>
@@ -47,7 +48,12 @@ uint32_t blend(uint32_t a, uint32_t b, float k) {
 // Labels show their text in the panel's language, emoji and Arabic digits and units included.
 void set_label(lv_obj_t *l, const char *text) {
   static char with_emoji[128], buf[128];
-  lv_label_set_text(l, i18n::localize(emoji::map(i18n::tr(text), with_emoji, sizeof with_emoji), buf, sizeof buf));
+  const char *shown = i18n::localize(emoji::map(i18n::tr(text), with_emoji, sizeof with_emoji), buf, sizeof buf);
+  lv_label_set_text(l, shown);
+  // Arabic: a line with any Arabic in it reads right to left, even when it starts with a
+  // name or a number; other text in its own direction.
+  if (i18n::rtl() && !lv_obj_has_flag(l, LV_OBJ_FLAG_USER_2) && lv_obj_get_style_base_dir(l, 0) != LV_BASE_DIR_LTR)
+    lv_obj_set_style_base_dir(l, i18n::has_arabic(shown) ? LV_BASE_DIR_RTL : LV_BASE_DIR_AUTO, 0);
 }
 
 lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color) {
@@ -83,13 +89,15 @@ void hide(lv_obj_t *layer) {
   if (layer) lv_obj_add_flag(layer, LV_OBJ_FLAG_HIDDEN);
 }
 
-// Puts a number and its unit side by side on one text baseline, starting at x.
-// With Arabic units the unit goes first (on the left): Arabic reads the number first.
-void number_and_unit(lv_obj_t *number, lv_obj_t *unit, int x, int baseline) {
+// Puts a number and its unit side by side on one text baseline, starting at x (or, with
+// `right`, ending at x). With Arabic units the unit goes first (on the left): Arabic reads
+// the number first.
+void number_and_unit(lv_obj_t *number, lv_obj_t *unit, int x, int baseline, bool right = false) {
   lv_obj_update_layout(number);
+  lv_obj_update_layout(unit);
+  if (right) x -= lv_obj_get_width(number) + 6 + lv_obj_get_width(unit);
   int xn = x, xu = x + lv_obj_get_width(number) + 6;
   if (i18n::arabic_units()) {
-    lv_obj_update_layout(unit);
     xu = x;
     xn = x + lv_obj_get_width(unit) + 6;
   }
@@ -578,7 +586,9 @@ void build_intro_and_finish() {
 // ---- brewing: a dot dripper drips into a dot carafe that fills with the water; ---------
 // the numbers and the Pause / Stop buttons are on the right.
 struct BrewScene {
-  static const int PITCH = 15, COLS = 26, ROWS = 29, TEXT_X = 440;
+  static const int PITCH = 15, COLS = 26, ROWS = 29, TEXT_X = 440, TEXT_W = 316;
+  // Arabic: right edge of stat i (Scale on the right, then Time).
+  static int stat_right(int i) { return TEXT_X + TEXT_W - i * 170; }
   lv_obj_t *layer, *dots, *name, *title, *sub, *water, *water_of, *stat[2][2], *caption[2];
   lv_obj_t *pause, *pause_label, *pause_icon, *stop;
   bool on = false;
@@ -677,7 +687,10 @@ lv_obj_t *pill_button(lv_obj_t *parent, int x, int y, int w, int h, uint32_t bg,
 
 void build_brew() {
   if (brew.layer) return;
-  const int X = brew.TEXT_X;
+  // The cup stays on the left; in Arabic the words and buttons beside it read from the
+  // right edge of their column.
+  const int X = brew.TEXT_X, W = brew.TEXT_W;
+  const bool ar = i18n::rtl();
   brew.layer = scene_layer();
   brew.dots = field(brew.layer, 24, 26, brew.COLS, brew.ROWS, brew.PITCH, 5, brew_dots, nullptr, true);
   brew.name = label(brew.layer, &inter_20, 0x9A9AA0);
@@ -686,22 +699,33 @@ void build_brew() {
   lv_obj_set_pos(brew.title, X, 64);
   brew.sub = label(brew.layer, &inter_20, 0xC8925A);
   lv_obj_set_pos(brew.sub, X, 110);
+  if (ar)
+    for (lv_obj_t *l : {brew.name, brew.title, brew.sub}) {
+      lv_obj_set_width(l, W);
+      lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+      lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+    }
   brew.water = label(brew.layer, &inter_64b, 0xFFFFFF);
   brew.water_of = label(brew.layer, &inter_20, 0x9A9AA0);
   static const char *const CAPTIONS[2] = {"Scale", "Time"};
   for (int i = 0; i < 2; ++i) {
     brew.caption[i] = label(brew.layer, &inter_16, 0x8E8E93);
     set_label(brew.caption[i], CAPTIONS[i]);
-    lv_obj_set_pos(brew.caption[i], X + i * 170, 262);
+    if (ar) {
+      lv_obj_update_layout(brew.caption[i]);
+      lv_obj_set_pos(brew.caption[i], brew.stat_right(i) - lv_obj_get_width(brew.caption[i]), 262);
+    } else {
+      lv_obj_set_pos(brew.caption[i], X + i * 170, 262);
+    }
     brew.stat[i][0] = label(brew.layer, &inter_34b, 0xFFFFFF);
     brew.stat[i][1] = label(brew.layer, &inter_16, 0x9A9AA0);
   }
-  brew.pause = pill_button(brew.layer, X, 370, 230, 70, 0xF2F2F2, 0x000000, LV_SYMBOL_PAUSE, "PAUSE",
+  brew.pause = pill_button(brew.layer, ar ? X + 86 : X, 370, 230, 70, 0xF2F2F2, 0x000000, LV_SYMBOL_PAUSE, "PAUSE",
                            &brew.pause_icon, &brew.pause_label, [](lv_event_t *) {
                              if (brew.on_pause) brew.on_pause();
                            });
-  brew.stop = pill_button(brew.layer, X + 246, 370, 70, 70, 0x000000, 0xF2F2F2, LV_SYMBOL_STOP, nullptr, nullptr,
-                          nullptr, [](lv_event_t *) {
+  brew.stop = pill_button(brew.layer, ar ? X : X + 246, 370, 70, 70, 0x000000, 0xF2F2F2, LV_SYMBOL_STOP, nullptr,
+                          nullptr, nullptr, [](lv_event_t *) {
                             if (brew.on_stop) brew.on_stop();
                           });
 }
@@ -801,14 +825,16 @@ void brew_update(const BrewView &v) {
   set_label(brew.water, b);
   snprintf(b, sizeof b, i18n::arabic_units() ? i18n::tr("/ %.0f ml") : "/ %.0f ml", v.total_ml);
   set_label(brew.water_of, b);
-  number_and_unit(brew.water, brew.water_of, brew.TEXT_X, 236);
+  const bool ar = i18n::rtl();
+  number_and_unit(brew.water, brew.water_of, ar ? brew.TEXT_X + brew.TEXT_W : brew.TEXT_X, 236, ar);
   snprintf(b, sizeof b, "%.1f", v.grams);
   set_label(brew.stat[0][0], b);
   set_label(brew.stat[0][1], "g");
   snprintf(b, sizeof b, "%lu:%02lu", (unsigned long)(v.ms / 60000), (unsigned long)(v.ms / 1000 % 60));
   set_label(brew.stat[1][0], b);
   set_label(brew.stat[1][1], "min");
-  for (int i = 0; i < 2; ++i) number_and_unit(brew.stat[i][0], brew.stat[i][1], brew.TEXT_X + i * 170, 326);
+  for (int i = 0; i < 2; ++i)
+    number_and_unit(brew.stat[i][0], brew.stat[i][1], ar ? brew.stat_right(i) : brew.TEXT_X + i * 170, 326, ar);
   set_label(brew.pause_label, v.paused ? "RESUME" : "PAUSE");
   set_label(brew.pause_icon, v.paused ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
 }
