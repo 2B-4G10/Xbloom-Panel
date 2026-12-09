@@ -38,7 +38,7 @@
 - ☕ **你的配方**，直接来自你的 xBloom 账户，冲煮时还有实时点阵动画
 - 🍓 **8 款入门配方**，包括 🍓 Berry Bomb、🍫 Chocolate Hug 和 🧊 Iced Sunrise
 - ✏️ **直接在屏幕上编辑配方**，并同步回你的账户
-- ⏰ **定时冲煮**：每个配方都能设定时间，单次或每天
+- ⏰ **定时冲煮**：每个配方都能设定多个定时，单次或按所选星期重复
 - 🕘 **冲煮记录**：冲过什么、什么时候冲的，一键 **再冲一杯**
 - 🏠 **Apple 家庭与 Siri**：说 “Hey Siri, turn on Brew coffee”，咖啡好了 iPhone 会提醒
 - 🔵 **Alexa**：对同一 Wi-Fi 下的任意 Echo 说 “Alexa, turn on Brew coffee”

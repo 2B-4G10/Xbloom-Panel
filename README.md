@@ -38,7 +38,7 @@ A touchscreen that sits next to your **xBloom Studio** and runs it over Bluetoot
 - ☕ **Your recipes**, from your xBloom account, with a live dot-matrix brewing scene
 - 🍓 **8 starter recipes**, including 🍓 Berry Bomb, 🍫 Chocolate Hug and 🧊 Iced Sunrise
 - ✏️ **Edit recipes on the screen**, synced back to your account
-- ⏰ **Brew at a set time**: a timer on every recipe, once or every day
+- ⏰ **Brew at a set time**: timers on every recipe, once or on the days you pick
 - 🕘 **Brew history**: what you brewed and when, with **Brew again**
 - 🏠 **Apple Home and Siri**: "Hey Siri, turn on Brew coffee", plus a **Coffee ready** alert on your iPhone
 - 🔵 **Alexa**: "Alexa, turn on Brew coffee", from any Echo on the same Wi-Fi
