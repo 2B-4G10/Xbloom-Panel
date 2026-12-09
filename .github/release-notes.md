@@ -23,6 +23,7 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - 🇸🇦 **The clock speaks Arabic.** With the panel in Arabic, the idle clock shows the day and month, the Hijri date and the next prayer in Arabic letters, still drawn in dots: **الاثنين ٢ نوفمبر**, **٢٢ جمادى الأولى ١٤٤٨**, **الظهر ١١:٣٧**. The big time uses Arabic digits too when you've chosen them.
 - 📱 **Phone pages in Arabic.** The Wi-Fi setup page and the update page open in Arabic, right to left, when the panel is in Arabic.
 - 🔤 **Tidier Arabic screens.** English names, like recipes and Wi-Fi networks, now sit on the right like the Arabic around them. The timer wheels use Arabic digits with ص / م first, the network and password on the QR screen sit on two clear lines, and messages from your xBloom account and from updates are in Arabic too. Brand names on the Double Shot page now show in full.
+- 🏷️ **Apple Home and Alexa logos.** Their logos now sit next to their names in **Settings** and on the **Apple Home & Alexa** screen, in English and Arabic. To keep the Settings row tidy, it no longer shows whether they're on; that's on the Apple Home & Alexa screen.
 - 🎁 **What's new in your language.** The pop-up after an update lists the changes in Arabic when the panel is in Arabic.
 
 ### 🐞 Fixed
@@ -59,6 +60,7 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - 🇸🇦 **الساعة تتكلم العربية.** حين تكون الشاشة بالعربية، تعرض ساعة الانتظار اليوم والشهر والتاريخ الهجري والصلاة القادمة بحروف عربية، مرسومة بالنقاط كذلك: **الاثنين ٢ نوفمبر**، **٢٢ جمادى الأولى ١٤٤٨**، **الظهر ١١:٣٧**. والوقت الكبير بالأرقام العربية أيضًا إن اخترتها.
 - 📱 **صفحات الجوال بالعربية.** صفحة إعداد الواي فاي وصفحة التحديث تُفتحان بالعربية، من اليمين إلى اليسار، حين تكون الشاشة بالعربية.
 - 🔤 **شاشات عربية أكثر ترتيبًا.** الأسماء الإنجليزية، كالوصفات وشبكات الواي فاي، صارت على اليمين مثل النص العربي حولها. عجلات المؤقت بأرقام عربية مع ص / م أولًا، واسم الشبكة وكلمة المرور في شاشة QR على سطرين واضحين، ورسائل حساب xBloom والتحديثات بالعربية أيضًا. وأسماء العلامات في صفحة دبل شوت صارت تظهر كاملة.
+- 🏷️ **شعارا Apple Home وAlexa.** يظهر شعار كل منهما بجانب اسمه في **الإعدادات** وفي شاشة **Apple Home و Alexa**، بالعربية والإنجليزية. وليبقى صف الإعدادات مرتبًا، لم يعد يعرض إن كانا مفعّلين؛ تجد ذلك في شاشة Apple Home و Alexa.
 - 🎁 **ما الجديد بلغتك.** النافذة التي تظهر بعد التحديث تعرض ما تغيّر بالعربية حين تكون الشاشة بالعربية.
 
 ### 🐞 إصلاحات
