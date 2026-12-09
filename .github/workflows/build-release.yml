@@ -61,7 +61,7 @@ jobs:
           if [ "$EVENT" != schedule ] && [ "$EVENT" != workflow_dispatch ]; then
             echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [ "$FORCE" = true ] || [ -z "$PREV" ] || [ -n "$(git log --format=%h "$PREV..HEAD" -- . ':!CHANGELOG.md')" ]; then
+          if [ "$FORCE" = true ] || [ -z "$PREV" ] || [ -n "$(git log --format=%h "$PREV..HEAD" -- . ':!CHANGELOG.md' ':!BETA-CHANGELOG.md' ':!.github/release-notes' ':!.github/release-notes.md')" ]; then
             echo "Changes since ${PREV:-the beginning}: releasing."
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
@@ -133,7 +133,7 @@ jobs:
             if [ -n "$NOTES" ]; then
               echo "$NOTES"
             else
-              LOG=$(git log --no-merges --pretty='- %s' "${RANGE[@]}" -- . ':!CHANGELOG.md' ':!.github/release-notes.md')
+              LOG=$(git log --no-merges --pretty='- %s' "${RANGE[@]}" -- . ':!CHANGELOG.md' ':!BETA-CHANGELOG.md' ':!.github/release-notes' ':!.github/release-notes.md')
               echo "${LOG:-- Rebuilt with no source changes}"
             fi
             echo
@@ -169,23 +169,18 @@ jobs:
           gh release create "$TAG" dist/xbloom-panel-doubleshot-UPDATE-WiFi-or-USB.bin dist/xbloom-panel-doubleshot-FULL-USB-ONLY.bin dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md "${KIND[@]}"
 
-      # A beta keeps the notes for the real release, and stays out of the changelog.
-      - name: Add it to CHANGELOG.md
-        if: ${{ inputs.stable == true }}
+      # A beta goes in BETA-CHANGELOG.md and keeps the pending notes for the stable release.
+      # A stable release goes in CHANGELOG.md, marks the betas it carries as released, and
+      # empties the pending notes. (A beta promoted by hand is handled by changelog.yml.)
+      - name: Add it to the changelog
+        env:
+          KIND: ${{ inputs.stable == true && 'stable' || 'beta' }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q main && git pull -q --ff-only
-          # New entry under the intro (the first 4 lines), the notes without the file table.
-          { head -n 4 CHANGELOG.md
-            echo "## ☕ [$VER · build ${GITHUB_RUN_NUMBER}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/$TAG) · $(date -u +%Y-%m-%d)"; echo
-            sed '1,2d' notes.md | sed -n '/^## 📦 Which file/q;p' | sed '/^---$/d'
-            tail -n +5 CHANGELOG.md; } > CHANGELOG.new
-          mv CHANGELOG.new CHANGELOG.md
-          # Keep this release's notes (.github/release-notes/<tag>.md), then start the next ones empty.
-          mkdir -p .github/release-notes
-          sed -n '/^## 📦 Which file/q;p' notes.md | sed '/^---$/d' > ".github/release-notes/$TAG.md"
-          git show HEAD:.github/release-notes.md 2>/dev/null | sed -n '/^<!--/,/-->/p' > .github/release-notes.md || true
-          git add CHANGELOG.md .github/release-notes.md .github/release-notes
+          python3 tools/changelog.py "$KIND" "$TAG" notes.md
+          git add CHANGELOG.md BETA-CHANGELOG.md .github/release-notes.md .github/release-notes
+          git diff --cached --quiet && exit 0
           git commit -q -m "Changelog for $TAG [skip ci]"
-          git push -q origin main || echo "::warning::Couldn't push CHANGELOG.md (main moved); the release notes are complete."
+          git push -q origin main || echo "::warning::Couldn't push the changelog (main moved); the release notes are complete."

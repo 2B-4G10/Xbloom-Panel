@@ -1,6 +1,6 @@
 # Changelog
 
-All the good stuff, newest first. ☕ Every version is on the [releases page](https://github.com/2B-4G10/Xbloom-Panel/releases).
+All the good stuff, newest first. ☕ Every version is on the [releases page](https://github.com/2B-4G10/Xbloom-Panel/releases). Betas, before they reach everyone, are in the [beta changelog](BETA-CHANGELOG.md).
 
 ## ☕ [4.20.002 · build 33](https://github.com/2B-4G10/Xbloom-Panel/releases/tag/v4.20.002-ds.33) · 2026-12-04
 

@@ -140,7 +140,7 @@ Use **Flash from the browser** with your backup file (from `Desktop/xBloom-backu
 <details>
 <summary><b>🤖 How it stays up to date</b></summary>
 
-Every week: Sunday checks the [original project](https://github.com/Mesh-one/Xbloom-panel) for changes to review, Monday and Tuesday test and apply tool updates, and Wednesday publishes a [release](https://github.com/2B-4G10/Xbloom-Panel/releases) if anything changed (see the [changelog](CHANGELOG.md)).
+Every week: Sunday checks the [original project](https://github.com/Mesh-one/Xbloom-panel) for changes to review, Monday and Tuesday test and apply tool updates, and Wednesday publishes a [release](https://github.com/2B-4G10/Xbloom-Panel/releases) if anything changed (see the [changelog](CHANGELOG.md), and the [beta changelog](BETA-CHANGELOG.md) for betas).
 </details>
 
 ---

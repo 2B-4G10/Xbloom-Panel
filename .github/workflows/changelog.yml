@@ -1,0 +1,46 @@
+# A beta promoted to stable by hand (its "Set as a pre-release" box unticked on the release
+# page) goes in CHANGELOG.md too, is marked as stable in BETA-CHANGELOG.md, and the pending
+# notes start empty. Releases the weekly workflow publishes don't start this one (GitHub doesn't
+# chain runs started by its built-in token); that workflow updates the changelogs itself.
+# "Run workflow" does the same for a tag by hand. Running it twice changes nothing.
+name: Changelog for a promoted beta
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag now stable (e.g. v4.20.003-ds.35)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5 # a few seconds
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Add it to CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          gh release view "$TAG" --json isPrerelease --jq .isPrerelease | grep -qx false \
+            || { echo "::warning::$TAG is still a pre-release; nothing to do"; exit 0; }
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          python3 tools/changelog.py stable "$TAG" "$RUNNER_TEMP/notes.md"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md BETA-CHANGELOG.md .github/release-notes.md .github/release-notes
+          git diff --cached --quiet && { echo "Changelog already has $TAG"; exit 0; }
+          git commit -q -m "Changelog for $TAG, now stable [skip ci]"
+          git push -q origin main
