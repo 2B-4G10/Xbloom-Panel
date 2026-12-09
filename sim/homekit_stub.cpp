@@ -1,4 +1,4 @@
-// Desktop preview stand-in for Apple Home (src/homekit.cpp needs the ESP32 and HomeSpan).
+// Desktop preview stand-ins for Apple Home and Alexa (the real ones need the ESP32).
 // SIM_HOMEKIT=off|wait|added picks the state shown; it is "Ready to add" by default.
 #include <stdlib.h>
 #include <string.h>
@@ -28,4 +28,21 @@ uint32_t key(const char *id, const char *name) {
 }
 bool take_request(Request &) { return false; }
 void request_failed() {}
+Status status() { return Status(); }
+int favorites(Favorite *, int) { return 0; }
+void request(Ask, uint32_t) {}
 }  // namespace homekit
+
+// Alexa (src/alexa.cpp needs the ESP32's web server). SIM_ALEXA=on shows it on.
+#include "alexa.h"
+namespace alexa {
+static int on_ = -1;
+void begin() {}
+bool enabled() {
+  if (on_ < 0) on_ = getenv("SIM_ALEXA") && !strcmp(getenv("SIM_ALEXA"), "on");
+  return on_ == 1;
+}
+void set_enabled(bool on) { on_ = on; }
+void poll(bool) {}
+bool handle_http(WebServer &) { return false; }
+}  // namespace alexa

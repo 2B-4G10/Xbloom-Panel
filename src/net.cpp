@@ -2,6 +2,7 @@
 // Wi-Fi work happens on its own task; the UI only reads state and sets requests.
 #include "panel_net.h"
 
+#include "alexa.h"
 #include "i18n.h"
 
 #include <Arduino.h>
@@ -592,6 +593,7 @@ void setup_status() {
 
 // Phones check for a captive portal at fixed addresses: send them to the setup page.
 void captive_redirect() {
+  if (alexa::handle_http(server)) return;  // Echo devices: the Hue bridge API
   if (!from_setup_hotspot()) return server.send(404, "text/plain", "Not found");
   server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
   server.send(302, "text/plain", "");
@@ -843,6 +845,7 @@ void task(void *) {
     track_connection();
     online_updates();
     if (web_up) server.handleClient();
+    alexa::poll(web_up && g_wifi == net::Wifi::Connected);
     vTaskDelay(pdMS_TO_TICKS(g_upd == net::Upd::Receiving ? 1 : 20));  // keep up with an upload
   }
 }
@@ -879,6 +882,7 @@ void begin() {
   strlcpy(g_ssid, settings.getString("ssid", "").c_str(), sizeof g_ssid);
   strlcpy(g_password, settings.getString("pass", "").c_str(), sizeof g_password);
   snprintf(g_host, sizeof g_host, "%s.local", HOST);
+  alexa::begin();
 #ifndef XB_EMULATOR
   WiFi.onEvent(on_wifi_event);
   if (g_ssid[0]) want_join = true;

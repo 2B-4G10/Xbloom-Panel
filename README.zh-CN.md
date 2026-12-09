@@ -15,6 +15,18 @@
 [![本版本下载量](https://img.shields.io/github/downloads/2B-4G10/Xbloom-Panel/latest/total?label=%F0%9F%9A%80%20this%20version&color=0a84ff&style=for-the-badge)](https://github.com/2B-4G10/Xbloom-Panel/releases/latest)
 [![在 Patreon 上支持](https://img.shields.io/badge/Support-Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/Dossary)
 
+<br>
+
+<table align="center">
+  <tr>
+    <td align="center" width="150"><img alt="Apple Home" src="https://upload.wikimedia.org/wikipedia/commons/c/cc/Apple_HomeKit_logo.svg" height="56"><br><sub><b>Apple 家庭</b></sub></td>
+    <td align="center" width="150"><img alt="Siri" src="https://upload.wikimedia.org/wikipedia/commons/d/de/Logo_Apple_Siri_iOS_2024.svg" height="56"><br><sub><b>Siri</b></sub></td>
+    <td align="center" width="150"><img alt="Amazon Alexa" src="https://upload.wikimedia.org/wikipedia/commons/b/b6/Amazon_Alexa_blue_logo.svg" height="56"><br><sub><b>Alexa</b></sub></td>
+  </tr>
+</table>
+
+<sub><b>支持 Apple 家庭、Siri 和 Alexa</b>，直接由面板连接，无需网关，无需云端。</sub>
+
 </div>
 
 ---
@@ -26,19 +38,43 @@
 - ☕ **你的配方**，直接来自你的 xBloom 账户，冲煮时还有实时点阵动画
 - 🍓 **8 款入门配方**，包括 🍓 Berry Bomb、🍫 Chocolate Hug 和 🧊 Iced Sunrise
 - ✏️ **直接在屏幕上编辑配方**，并同步回你的账户
+- ⏰ **定时冲煮**：每个配方都能设定时间，单次或每天
+- 🕘 **冲煮记录**：冲过什么、什么时候冲的，一键 **再冲一杯**
+- 🏠 **Apple 家庭与 Siri**：说 “Hey Siri, turn on Brew coffee”，咖啡好了 iPhone 会提醒
+- 🔵 **Alexa**：对同一 Wi-Fi 下的任意 Echo 说 “Alexa, turn on Brew coffee”
 - ⚙️ **磨豆机、冲煮器和电子秤**控制
-- 🌐 **英语或阿拉伯语**界面，数字可显示为阿拉伯文写法或西文写法
+- 🇸🇦 **完整的阿拉伯语界面**（从右到左），数字可显示为阿拉伯文写法或西文写法
+- 📱 **用手机设置 Wi-Fi**：扫二维码，选择网络
+- 🕰️ **闲置时钟**，可显示伊斯兰历日期和下一次礼拜时间，夜间可调暗或关闭
+- 💾 **设置备份**到你的 xBloom 账户
 - 😋 **所有表情符号**都以彩色显示
 - 🔄 **通过 Wi-Fi 自行更新**：一键更新，或完全自动
-- 🕰️ **闲置时显示时钟**，以及静音、调暗的待机模式
 - 🛍️ **Double Shot 标签页**，附带商店二维码
 
 <div align="center">
+  <img alt="主屏幕" src="docs/images/screens/home.png" width="400">
+  <img alt="冲煮中" src="docs/images/screens/brewing.png" width="400">
+  <img alt="Apple 家庭与 Alexa" src="docs/images/screens/smart-home.png" width="400">
+  <img alt="阿拉伯语界面" src="docs/images/screens/arabic.png" width="400">
+</div>
+
+<details>
+<summary>📸 <b>更多截图</b></summary>
+<br>
+<div align="center">
+  <img alt="配方" src="docs/images/screens/recipe.png" width="400">
+  <img alt="定时冲煮" src="docs/images/screens/brew-timer.png" width="400">
+  <img alt="冲煮记录" src="docs/images/screens/history.png" width="400">
+  <img alt="用手机设置 Wi-Fi" src="docs/images/screens/wifi-qr.png" width="400">
+  <img alt="时钟选项" src="docs/images/screens/clock-options.png" width="400">
+  <img alt="闲置时钟" src="docs/images/screens/clock.png" width="400">
+  <img alt="阿拉伯语的 Apple 家庭" src="docs/images/screens/arabic-smart-home.png" width="400">
   <img alt="启动画面" src="docs/images/boot-screen.png" width="400">
   <img alt="Double Shot 标签页" src="docs/images/store-page.png" width="400">
 </div>
+</details>
 
-> 非官方项目：与 xBloom 无任何隶属关系。
+> 非官方项目：与 xBloom、Apple 或 Amazon 无任何隶属关系。Apple 家庭和 Siri 是 Apple Inc. 的商标；Alexa 是 Amazon.com, Inc. 的商标。
 
 **你需要：** 一块 CrowPanel **Advance** 4.3″（800×480），可在 [AliExpress](https://a.aliexpress.com/_c3srIHtH) 或 [Elecrow](https://www.elecrow.com/crowpanel-advance-4-3-hmi-esp32-800x480-ai-display-ips-touch-artificial-intelligent-screen.html) 购买，以及一根支持数据传输的 USB-C 线。
 
@@ -96,6 +132,7 @@ irm https://raw.githubusercontent.com/2B-4G10/Xbloom-Panel/main/scripts/flash-wi
 2. **Settings → xBloom account**（设置 → xBloom 账户）：用你在 xBloom App 中使用的邮箱和密码登录。
 3. 打开 xBloom Studio，面板会自动连接。
 4. **Settings → Language**（设置 → 语言）：选择英语或阿拉伯语。
+5. **Settings → Apple Home & Alexa**（可选）：打开 Apple Home 并在“家庭” App 中扫描二维码，或打开 Alexa 并说 *“Alexa, discover devices”*。
 
 ---
 

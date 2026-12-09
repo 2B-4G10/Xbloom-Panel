@@ -410,17 +410,16 @@ Entry table[] = {
   {"Remove", "إزالة"},
   {"Apple Home is off", "Apple Home متوقف"},
   {"Removed. Add it again with the code.", "أُزيلت. أضفها من جديد بالرمز."},
-  {"IN THE HOME APP", "في تطبيق المنزل"},
-  {"Brew coffee: your last recipe\n"
-   "Coffee ready: opens when it's done\n"
-   "A switch for each favorite\n"
-   "Siri: \"Turn on Brew coffee\"",
-   "مفتاح Brew coffee يحضّر آخر وصفة\n"
-   "حسّاس Coffee ready يُفتح عندما تجهز القهوة\n"
-   "مفتاح لكل وصفة مفضلة\n"
-   "مع Siri قل Turn on Brew coffee"},
-  {"In the Home app: + then Add Accessory, and scan the code with your iPhone.",
-   "في تطبيق المنزل: + ثم إضافة ملحق، وامسح الرمز بالآيفون."},
+  {"In the Home app tap +, then Add Accessory, and scan. You get Brew coffee, Coffee ready and your favorites.",
+   "في تطبيق المنزل اضغط + ثم إضافة ملحق، وامسح الرمز. ستجد Brew coffee وCoffee ready ووصفاتك المفضلة."},
+  {"Smart Home", "المنزل الذكي"},
+  {"Apple Home & Alexa", "Apple Home و Alexa"},
+  {"ALEXA", "ALEXA"},
+  {"Alexa", "Alexa"},
+  {"Alexa on", "Alexa يعمل"},
+  {"Now say \"Alexa, discover devices\"", "قل الآن \"Alexa, discover devices\""},
+  {"Say \"Alexa, discover devices\" to an Echo on the same Wi-Fi, then \"Alexa, turn on Brew coffee\".",
+   "قل \"Alexa, discover devices\" لجهاز Echo على نفس الواي فاي، ثم \"Alexa, turn on Brew coffee\"."},
   {"Turn on Apple Home to see the code for adding the panel to the Home app.",
    "شغّل Apple Home لترى رمز إضافة الشاشة إلى تطبيق المنزل."},
   {"Restarting to turn on Apple Home...", "جارٍ إعادة التشغيل لتشغيل Apple Home..."},

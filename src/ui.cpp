@@ -26,6 +26,7 @@
 #include "dotfx.h"
 #include "emoji.h"
 #include "history.h"
+#include "alexa.h"
 #include "homekit.h"
 #include "settings_backup.h"
 #include "i18n.h"
@@ -1087,7 +1088,7 @@ void restart_panel() {
 void back_to_settings(lv_event_t *) { load(scr_home, Anim::PopRight); }
 
 // ---- the Settings tab ------------------------------------------------------------
-void open_homekit(lv_event_t *);  // Apple Home screen, further down
+void open_homekit(lv_event_t *);  // Smart Home screen (Apple Home, Alexa), further down
 lv_obj_t *st_hk_val;
 // Two columns: Connection | Screen, then About | Language.
 void build_settings_page(lv_obj_t *page) {
@@ -1138,9 +1139,9 @@ void build_settings_page(lv_obj_t *page) {
   row(screen, 3, rh, "Clock options", nullptr, open_clock_options);
   refresh_screen_prefs();
 
-  // Apple Home: its own screen (pairing code, reset). The machine's name is on Home.
+  // Apple Home and Alexa: their own screen (pairing code, reset). The machine's name is on Home.
   lv_obj_t *smart_home = section(page, "SMART HOME", M, y1, col_w, 1, rh);
-  row(smart_home, 0, rh, "Apple Home", &st_hk_val, open_homekit);
+  row(smart_home, 0, rh, "Apple Home & Alexa", &st_hk_val, open_homekit);
 
   // 0 English · 1 Arabic with Arabic numbers and units ("٨٠ مل") · 2 Arabic with English units ("80 ml").
   // A change is saved and the panel restarts, to build every screen in the new language.
@@ -4178,7 +4179,7 @@ void homekit_tick() {
   homekit::set_status(s);
 }
 
-// ---- the Apple Home screen ---------------------------------------------------------
+// ---- the Smart Home screen: Apple Home and Alexa ----------------------------------
 lv_obj_t *scr_homekit, *hk_status, *hk_qr_frame, *hk_qr, *hk_code, *hk_hint, *hk_off_note;
 homekit::State hk_shown = (homekit::State)255;
 
@@ -4192,9 +4193,16 @@ const char *hk_state_word(homekit::State s) {
   }
 }
 
+// The Settings row: Apple Home's state, else whether Alexa is on.
+const char *smart_home_word() {
+  const homekit::State s = homekit::state();
+  if (s != homekit::State::Off) return hk_state_word(s);
+  return alexa::enabled() ? "Alexa on" : "Off";
+}
+
 void refresh_homekit() {
   const homekit::State s = homekit::state();
-  if (st_hk_val) set_text(st_hk_val, hk_state_word(s));
+  if (st_hk_val) set_text(st_hk_val, smart_home_word());
   if (!scr_homekit || s == hk_shown) return;
   hk_shown = s;
   set_text(hk_status, hk_state_word(s));
@@ -4219,7 +4227,7 @@ void hk_restart(bool on) {
 
 void build_homekit() {
   scr_homekit = new_screen(BG);
-  sub_header(scr_homekit, "Apple Home", back_to_settings);
+  sub_header(scr_homekit, "Smart Home", back_to_settings);
   const int rh = 52, col_w = (W - 2 * M - G) / 2, x2 = M + col_w + G, y0 = 96;
 
   lv_obj_t *card = section(scr_homekit, "APPLE HOME", M, y0, col_w, 3, rh);
@@ -4237,38 +4245,42 @@ void build_homekit() {
             });
   });
 
-  // What the Home app gets.
+  // Alexa: on at once, no restart. Echo devices find the panel by themselves.
   const int y1 = y0 + 24 + 3 * rh + G;
-  lv_obj_t *what = section(scr_homekit, "IN THE HOME APP", M, y1, col_w, 1, H - M - y1 - 24);
-  lv_obj_t *list = text(what,
-                        "Brew coffee: your last recipe\n"
-                        "Coffee ready: opens when it's done\n"
-                        "A switch for each favorite\n"
-                        "Siri: \"Turn on Brew coffee\"",
-                        &inter_16, hex(SUB));
-  lv_label_set_long_mode(list, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(list, col_w - 32);
-  lv_obj_set_style_text_line_space(list, 6, 0);
-  lv_obj_set_pos(list, 16, 14);
+  lv_obj_t *alexa_card = section(scr_homekit, "ALEXA", M, y1, col_w, 1, rh);
+  toggle(row(alexa_card, 0, rh, "Alexa", nullptr, nullptr), alexa::enabled(), [](lv_event_t *e) {
+    alexa::set_enabled(switched_on(e));
+    if (switched_on(e)) show_toast("Now say \"Alexa, discover devices\"");
+    refresh_homekit();
+  });
+  lv_obj_t *alexa_note = text(scr_homekit,
+                              "Say \"Alexa, discover devices\" to an Echo on the same Wi-Fi, then \"Alexa, turn on Brew coffee\".",
+                              &inter_16, hex(SUB));
+  lv_label_set_long_mode(alexa_note, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(alexa_note, col_w - 8);
+  lv_obj_set_style_text_line_space(alexa_note, 4, 0);
+  lv_obj_set_pos(alexa_note, M + 4, y1 + 24 + rh + 12);
 
-  // The code: a white card, QR code above, digits below.
+  // The Apple Home code: QR code above, digits below.
   lv_obj_t *code_card = box(scr_homekit, x2, y0, col_w, H - y0 - M, 0x1C1C1E, R);
-  hk_qr_frame = box(code_card, (col_w - 196) / 2, 20, 196, 196, 0xFFFFFF, 12);
+  hk_qr_frame = box(code_card, (col_w - 184) / 2, 16, 184, 184, 0xFFFFFF, 12);
   hk_qr = lv_qrcode_create(hk_qr_frame);
-  lv_qrcode_set_size(hk_qr, 176);
+  lv_qrcode_set_size(hk_qr, 164);
   lv_qrcode_set_dark_color(hk_qr, hex(0x000000));
   lv_qrcode_set_light_color(hk_qr, hex(0xFFFFFF));
   lv_obj_center(hk_qr);
   hk_code = text(code_card, "", &inter_34b, hex(TEXT));
   lv_obj_add_flag(hk_code, RTL_KEEP);
   lv_obj_set_style_base_dir(hk_code, LV_BASE_DIR_LTR, 0);  // "481-27-395" in this order in Arabic too
-  lv_obj_align(hk_code, LV_ALIGN_TOP_MID, 0, 228);
-  hk_hint = text(code_card, "In the Home app: + then Add Accessory, and scan the code with your iPhone.",
+  lv_obj_align(hk_code, LV_ALIGN_TOP_MID, 0, 208);
+  hk_hint = text(code_card,
+                 "In the Home app tap +, then Add Accessory, and scan. You get Brew coffee, Coffee ready and your favorites.",
                  &inter_16, hex(SUB));
   lv_label_set_long_mode(hk_hint, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(hk_hint, col_w - 40);
+  lv_obj_set_style_text_line_space(hk_hint, 2, 0);
   lv_obj_set_style_text_align(hk_hint, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(hk_hint, LV_ALIGN_TOP_MID, 0, 284);
+  lv_obj_align(hk_hint, LV_ALIGN_TOP_MID, 0, 256);
   hk_off_note = text(code_card, "Turn on Apple Home to see the code for adding the panel to the Home app.",
                      &inter_20, hex(MUTED));
   lv_label_set_long_mode(hk_off_note, LV_LABEL_LONG_WRAP);

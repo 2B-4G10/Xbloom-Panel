@@ -142,6 +142,24 @@ void set_favorites(const Favorite *favs, int n) {
   g_favs_dirty = true;
 }
 
+Status status() {
+  std::lock_guard<std::mutex> l(mu);
+  return g_status;
+}
+
+int favorites(Favorite *out, int max) {
+  std::lock_guard<std::mutex> l(mu);
+  int n = 0;
+  for (const Favorite &f : g_favs)
+    if (n < max) out[n++] = f;
+  return n;
+}
+
+void request(Ask a, uint32_t recipe_key) {
+  std::lock_guard<std::mutex> l(mu);
+  if (g_requests.size() < 4) g_requests.push_back({a, recipe_key});
+}
+
 bool take_request(Request &out) {
   std::lock_guard<std::mutex> l(mu);
   if (g_requests.empty()) return false;
@@ -157,11 +175,6 @@ void request_failed() {
 
 namespace {
 
-void ask(Ask a, uint32_t recipe_key) {
-  std::lock_guard<std::mutex> l(mu);
-  if (g_requests.size() < 4) g_requests.push_back({a, recipe_key});
-}
-
 // A switch that brews a recipe: the last one brewed (key 0) or a favourite.
 struct BrewSwitch : Service::Switch {
   uint32_t recipe;
@@ -175,7 +188,7 @@ struct BrewSwitch : Service::Switch {
   }
   boolean update() override {
     const bool want = on->getNewVal();
-    ask(want ? Ask::Brew : Ask::Stop, recipe);
+    request(want ? Ask::Brew : Ask::Stop, recipe);
     held = true;
     held_val = want;
     held_at = millis();

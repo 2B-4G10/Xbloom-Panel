@@ -62,4 +62,9 @@ struct Request {
 bool take_request(Request &out);
 void request_failed();  // a brew couldn't start: the switch goes back off
 
+// The same switches for other assistants (alexa.h), whether Apple Home is on or not.
+Status status();
+int favorites(Favorite *out, int max);  // names already cleaned up for voice assistants
+void request(Ask a, uint32_t recipe_key);
+
 }  // namespace homekit

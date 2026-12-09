@@ -15,6 +15,18 @@
 [![This version's downloads](https://img.shields.io/github/downloads/2B-4G10/Xbloom-Panel/latest/total?label=%F0%9F%9A%80%20this%20version&color=0a84ff&style=for-the-badge)](https://github.com/2B-4G10/Xbloom-Panel/releases/latest)
 [![Support on Patreon](https://img.shields.io/badge/Support-Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/Dossary)
 
+<br>
+
+<table align="center">
+  <tr>
+    <td align="center" width="150"><img alt="Apple Home" src="https://upload.wikimedia.org/wikipedia/commons/c/cc/Apple_HomeKit_logo.svg" height="56"><br><sub><b>Apple Home</b></sub></td>
+    <td align="center" width="150"><img alt="Siri" src="https://upload.wikimedia.org/wikipedia/commons/d/de/Logo_Apple_Siri_iOS_2024.svg" height="56"><br><sub><b>Siri</b></sub></td>
+    <td align="center" width="150"><img alt="Amazon Alexa" src="https://upload.wikimedia.org/wikipedia/commons/b/b6/Amazon_Alexa_blue_logo.svg" height="56"><br><sub><b>Alexa</b></sub></td>
+  </tr>
+</table>
+
+<sub><b>Works with Apple Home, Siri and Alexa</b>, straight from the panel. No hub to buy, no cloud.</sub>
+
 </div>
 
 ---
@@ -26,19 +38,43 @@ A touchscreen that sits next to your **xBloom Studio** and runs it over Bluetoot
 - ☕ **Your recipes**, from your xBloom account, with a live dot-matrix brewing scene
 - 🍓 **8 starter recipes**, including 🍓 Berry Bomb, 🍫 Chocolate Hug and 🧊 Iced Sunrise
 - ✏️ **Edit recipes on the screen**, synced back to your account
+- ⏰ **Brew at a set time**: a timer on every recipe, once or every day
+- 🕘 **Brew history**: what you brewed and when, with **Brew again**
+- 🏠 **Apple Home and Siri**: "Hey Siri, turn on Brew coffee", plus a **Coffee ready** alert on your iPhone
+- 🔵 **Alexa**: "Alexa, turn on Brew coffee", from any Echo on the same Wi-Fi
 - ⚙️ **Grinder, Brewer and Scale** controls
-- 🌐 **English or العربية**, with Arabic or English numbers
+- 🇸🇦 **Full Arabic interface**, right to left, with Arabic or English numbers
+- 📱 **Wi-Fi setup from your phone**: scan a QR code, pick your network
+- 🕰️ **Idle clock** with Hijri date and the next prayer time, dim or off at night
+- 💾 **Settings backup** to your xBloom account
 - 😋 **Every emoji** in colour
 - 🔄 **Updates itself over Wi-Fi**: one tap, or fully automatic
-- 🕰️ **Idle clock**, and a silent dimmed standby
 - 🛍️ **Double Shot tab** with QR codes for the shop
 
 <div align="center">
+  <img alt="Home screen" src="docs/images/screens/home.png" width="400">
+  <img alt="Brewing" src="docs/images/screens/brewing.png" width="400">
+  <img alt="Apple Home and Alexa" src="docs/images/screens/smart-home.png" width="400">
+  <img alt="Arabic interface" src="docs/images/screens/arabic.png" width="400">
+</div>
+
+<details>
+<summary>📸 <b>More screens</b></summary>
+<br>
+<div align="center">
+  <img alt="Recipe" src="docs/images/screens/recipe.png" width="400">
+  <img alt="Brew at a set time" src="docs/images/screens/brew-timer.png" width="400">
+  <img alt="Brew history" src="docs/images/screens/history.png" width="400">
+  <img alt="Wi-Fi setup from your phone" src="docs/images/screens/wifi-qr.png" width="400">
+  <img alt="Clock options" src="docs/images/screens/clock-options.png" width="400">
+  <img alt="Idle clock" src="docs/images/screens/clock.png" width="400">
+  <img alt="Apple Home in Arabic" src="docs/images/screens/arabic-smart-home.png" width="400">
   <img alt="Boot screen" src="docs/images/boot-screen.png" width="400">
   <img alt="Double Shot tab" src="docs/images/store-page.png" width="400">
 </div>
+</details>
 
-> Unofficial: not affiliated with xBloom.
+> Unofficial: not affiliated with xBloom, Apple or Amazon. Apple Home and Siri are trademarks of Apple Inc.; Alexa is a trademark of Amazon.com, Inc.
 
 **You need:** a CrowPanel **Advance** 4.3″ (800×480) from [AliExpress](https://a.aliexpress.com/_c3srIHtH) or [Elecrow](https://www.elecrow.com/crowpanel-advance-4-3-hmi-esp32-800x480-ai-display-ips-touch-artificial-intelligent-screen.html), and a USB-C cable that carries data.
 
@@ -96,6 +132,7 @@ Set before the command: Mac `XBP_BACKUP=1 bash …` · Windows `$env:XBP_BACKUP=
 2. **Settings → xBloom account:** sign in with your xBloom app email and password.
 3. Turn on the xBloom Studio. The panel connects by itself.
 4. **Settings → Language:** English or العربية.
+5. **Settings → Apple Home & Alexa** (optional): turn on Apple Home and scan the code in the Home app, or turn on Alexa and say *"Alexa, discover devices"*.
 
 ---
 
