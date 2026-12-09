@@ -4673,8 +4673,8 @@ void sim_show(int which, int recipe) {
       static const char *const lines[] = {
           "1:17   |   200ml   |   15g   |   3 \xD8\xB5\xD8\xA8\xD9\x91\xD8\xA7\xD8\xAA",
           "6:30 AM \xC2\xB7 \xD8\xA8\xD8\xB9\xD8\xAF 20 \xD8\xB3",
-          "3 pours  |  240 ml",
-          "Mon 2 Nov",
+          "3 \xD8\xB5\xD8\xA8\xD9\x91\xD8\xA7\xD8\xAA  |  240 ml",  // as the brewing screen shows it
+          "Alexa \xC2\xB7 \xD9\x85\xD8\xAA\xD8\xB5\xD9\x84",
           "Apple Home \xD9\x88 Alexa",
           "\xD8\xA8\xD8\xB9\xD8\xAF 20 \xD8\xB3 \xD9\x88" "18 \xD8\xAF",
           "6:30 \xD8\xB5",

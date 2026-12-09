@@ -540,6 +540,9 @@ const char *western_digits(const char *in, char *buf, size_t n) {
       if (d != NONE) prev = d;
       const bool sep = *p == '|' || !strncmp(p, "\xC2\xB7", 2);  // "|" or "·"
       const size_t l = !strncmp(p, "\xC2\xB7", 2) ? 2 : 1;
+      // LVGL counts "·" as a left-to-right letter: after Latin text it would join that
+      // text's run and be drawn on the wrong side of it ("Alexa · متصل").
+      if (l == 2 && prev == LTR && !put(RLO, 3)) return in;
       if (!put(p, l)) return in;
       p += l;
       if (sep && *p) {
