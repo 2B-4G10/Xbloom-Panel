@@ -11,7 +11,7 @@ Every beta, newest first. 🧪 Betas reach only panels with **Settings → Softw
 ## 🧪 [4.20.003 beta · build 35](https://github.com/2B-4G10/Xbloom-Panel/releases/tag/v4.20.003-ds.35) · 2026-12-07
 
 <!-- status:v4.20.003-ds.35 -->
-> ⏳ **Beta only, for now:** offered to panels with **Beta updates** on. · **تجريبي حاليًا:** يصل فقط إلى الشاشات التي فُعّلت فيها **تحديثات تجريبية**.
+> ✅ **Now stable:** promoted on 2026-12-09, so every panel gets it. Its notes are in the [changelog](CHANGELOG.md). · **صار مستقرًا:** في 2026-12-09، فيصل إلى كل الشاشات. ملاحظاته في [سجل التغييرات](CHANGELOG.md).
 
 > [!TIP]
 > **Five new things to try.** Everything new is off or out of the way until you go looking for it, so your panel looks and works as before.
