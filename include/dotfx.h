@@ -53,11 +53,9 @@ void brew_hide();
 bool brew_showing();
 extern const uint32_t COFFEE;
 
-// ---- brew start / finish ----
-void intro_play(const char *recipe_name, const char *sub);          // ~2.6 s, tap to skip
+// ---- brew finished ----
 void finish_play(const char *recipe_name, float grams, float ml, uint32_t ms);
 void finish_hide();
 bool finish_showing();
-bool playing();
 
 }  // namespace dotfx

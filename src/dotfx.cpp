@@ -456,70 +456,7 @@ void clock_set(lv_obj_t *, const char *hm, const char *date, uint32_t color, con
   lv_obj_invalidate(c.time_field);
 }
 
-// ---- brew start: ripples, then a droplet builds up, then the recipe name ---------------
 namespace {
-struct IntroScene {
-  static const int PITCH = 20, COLS = 40, ROWS = 24;
-  static constexpr uint32_t FADE_FROM = 1900, END = 2600;  // ms
-  lv_obj_t *layer, *dots, *name, *sub;
-  bool on = false;
-} intro;
-
-// Inside the droplet? (px from its centre: a round bottom under a pointed top)
-bool in_droplet(float x, float y) {
-  x /= 1.35f;
-  y /= 1.35f;
-  if (y < -100 || y > 92) return false;
-  if (y >= 30) return x * x + (y - 30) * (y - 30) <= 62 * 62;
-  const float half_width = 62 * powf((y + 100) / 130.0f, 1.4f);
-  return fabsf(x) <= half_width;
-}
-
-float intro_dots(Field *, int col, int row, uint32_t t, uint32_t *color) {
-  const float px = col * intro.PITCH + intro.PITCH / 2, py = row * intro.PITCH + intro.PITCH / 2;
-  // Three ripples spreading from where the water lands.
-  const float dx = px - 400, dy = (py - 250) * 1.15f, dist = sqrtf(dx * dx + dy * dy);
-  float v = 0;
-  for (int k = 0; k < 3; ++k) {
-    const float tk = (float)t - k * 260.0f;
-    if (tk <= 0) continue;
-    const float radius = tk * 0.55f, strength = (1 - clamp01(tk / 1300.0f)) * (k == 0 ? 1.0f : 0.6f);
-    const float z = (dist - radius) / 26.0f;
-    v += strength * expf(-z * z);
-  }
-  // Then the droplet appears, dot by dot, with a highlight on its upper left.
-  const float hx = px - 400, hy = py - 172;
-  if (in_droplet(hx, hy)) {
-    const float jitter = (dot_noise(col, row) % 400);
-    const float lit = ease(750 + jitter, 1150 + jitter, (float)t);
-    const bool highlight = hx < -14 && hx > -62 && hy > 0 && hy < 70;
-    if (lit > v) {
-      v = lit;
-      *color = highlight ? 0xD6ECFF : BLUE;
-    }
-  }
-  return v;
-}
-
-// A tap skips straight to the fade-out.
-void skip_intro(lv_event_t *) {
-  Field *f = field_of(intro.dots);
-  if (millis() - f->t0 < intro.FADE_FROM) f->t0 = millis() - intro.FADE_FROM;
-}
-
-void step_intro() {
-  const uint32_t t = millis() - field_of(intro.dots)->t0;
-  const float remaining = 1 - ease(intro.FADE_FROM, intro.END, (float)t);
-  lv_obj_set_style_opa(intro.name, (lv_opa_t)(ease(1100, 1500, (float)t) * remaining * 255), 0);
-  lv_obj_set_style_opa(intro.sub, (lv_opa_t)(ease(1250, 1650, (float)t) * remaining * 255), 0);
-  field_of(intro.dots)->fade = remaining;
-  lv_obj_set_style_bg_opa(intro.layer, (lv_opa_t)(remaining * 255), 0);
-  if (t >= intro.END) {
-    hide(intro.layer);
-    intro.on = false;
-  }
-}
-
 // ---- brew finished: a cup fills, steam rises, "Enjoy" and the numbers ------------------
 struct FinishScene {
   static const int PITCH = 14, COLS = 21, ROWS = 17;
@@ -563,14 +500,8 @@ float finish_dots(Field *, int c, int r, uint32_t t, uint32_t *color) {
   return 0;
 }
 
-void build_intro_and_finish() {
-  if (intro.layer) return;
-  intro.layer = scene_layer();
-  intro.dots = field(intro.layer, 0, 0, intro.COLS, intro.ROWS, intro.PITCH, 6, intro_dots, nullptr, true);
-  intro.name = label(intro.layer, &inter_34b, 0xFFFFFF);
-  intro.sub = label(intro.layer, &inter_20, 0x9A9AA0);
-  lv_obj_add_event_cb(intro.layer, skip_intro, LV_EVENT_CLICKED, nullptr);
-
+void build_finish() {
+  if (finish.layer) return;
   finish.layer = scene_layer();
   finish.dots = field(finish.layer, (SCREEN_W - finish.COLS * finish.PITCH) / 2, 34, finish.COLS, finish.ROWS,
                       finish.PITCH, 5, finish_dots, nullptr, true);
@@ -737,7 +668,6 @@ void on_frame(lv_timer_t *) {
     if (!lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) && !(layer && lv_obj_has_flag(layer, LV_OBJ_FLAG_HIDDEN)))
       lv_obj_invalidate(o);
   }
-  if (intro.on) step_intro();
   if (brew.on) {
     const float target = brew.v.total_ml > 0 ? clamp01(brew.v.water_ml / brew.v.total_ml) : 0;
     brew.level += (target - brew.level) * 0.08f;
@@ -754,25 +684,8 @@ void on_frame(lv_timer_t *) {
 }  // namespace
 
 // ---- public -----------------------------------------------------------------------------
-void intro_play(const char *name, const char *sub) {
-  build_intro_and_finish();
-  set_label(intro.name, name);
-  set_label(intro.sub, sub);
-  lv_obj_align(intro.name, LV_ALIGN_TOP_MID, 0, 318);
-  lv_obj_align(intro.sub, LV_ALIGN_TOP_MID, 0, 368);
-  lv_obj_set_style_bg_opa(intro.layer, LV_OPA_COVER, 0);
-  field_of(intro.dots)->fade = 1;
-  lv_obj_set_style_opa(intro.name, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_opa(intro.sub, LV_OPA_TRANSP, 0);
-  show(intro.layer);
-  restart(intro.dots);
-  intro.on = true;
-}
-
 void finish_play(const char *name, float grams, float ml, uint32_t ms) {
-  build_intro_and_finish();
-  intro.on = false;
-  hide(intro.layer);
+  build_finish();
   brew_hide();
   set_label(finish.title, "Enjoy");
   set_label(finish.name, name);
@@ -803,7 +716,7 @@ void finish_play(const char *name, float grams, float ml, uint32_t ms) {
 }
 
 void brew_show(const char *name, void (*on_pause)(), void (*on_stop)()) {
-  build_intro_and_finish();
+  build_finish();
   build_brew();
   brew.on_pause = on_pause;
   brew.on_stop = on_stop;
@@ -850,6 +763,5 @@ void finish_hide() {
   finish.on = false;
 }
 bool finish_showing() { return finish.on; }
-bool playing() { return intro.on; }
 
 }  // namespace dotfx

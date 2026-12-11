@@ -63,7 +63,7 @@ float wake_ref_weight = 0;  // scale reading when the screen last woke for it
 bool wake_req = false;      // ask main.cpp to wake the screen
 int pour_idx = -1;          // pour in progress, -1 before the first
 uint32_t brew_start_ms = 0;
-uint32_t intro_for = 0;     // recipe the brew-start animation last played for
+uint32_t scene_for = 0;     // recipe the brewing scene is up for
 
 // Grinder, Brewer and Scale screens
 int g_size = 36, g_rpm = 90;
@@ -958,7 +958,7 @@ void build_recipes_page(lv_obj_t *page) {
 // Settings tab, and the Wi-Fi, text-entry and software-update screens
 // ============================================================================
 lv_obj_t *scr_wifi, *scr_pass, *scr_update;
-lv_obj_t *st_wifi_val, *st_ver_val, *st_machine_val, *sw_clock, *st_sync_val, *st_sync_btn, *st_sleep_dd,
+lv_obj_t *st_wifi_val, *st_ver_val, *st_machine_val, *st_sync_val, *st_sync_btn, *st_sleep_dd,
     *st_ccolor_dd, *st_bright;
 lv_obj_t *wf_list, *wf_status_title, *wf_status_sub, *wf_forget, *wf_scan_lbl;
 lv_obj_t *pw_title, *pw_ta, *pw_show_lbl;
@@ -3711,7 +3711,6 @@ void open_editor(uint32_t uid) {
 lv_obj_t *scr_account, *ac_title, *ac_sub, *ac_msg, *ac_primary, *ac_primary_lbl, *ac_signout, *ac_backup, *ac_backup_sub,
     *ac_restore;
 char ac_email[96];  // between the email and password steps of signing in
-cloud::Acct last_acct = (cloud::Acct)255;
 
 // "at 9:25 AM", or "not yet".
 // ---- settings backup -------------------------------------------------------------
@@ -4000,7 +3999,7 @@ void set_link(LinkState s, const char *name) {
       flow = Flow::Idle;
       active = 0;
       dotfx::brew_hide();
-      intro_for = 0;
+      scene_for = 0;
     }
     grinding = pouring = false;
   }
@@ -4052,8 +4051,8 @@ void update_brew_scene() {
 
 // The brewing scene comes up once per brew; its buttons pause / resume and stop.
 void brew_started() {
-  if (!active || intro_for == active) return;
-  intro_for = active;
+  if (!active || scene_for == active) return;
+  scene_for = active;
   const PanelRecipe *p = find(active);
   if (!p) return;
   dotfx::brew_show(
@@ -4066,7 +4065,7 @@ void brew_started() {
 }
 
 void brew_ended() {
-  intro_for = 0;
+  scene_for = 0;
   dotfx::brew_hide();
   flow = Flow::Idle;
   active = 0;
@@ -4423,7 +4422,7 @@ void go_home_idle() {
 }
 
 void check_idle_home() {
-  if (ui::busy() || dotfx::playing()) return;
+  if (ui::busy()) return;
   if (lv_display_get_inactive_time(nullptr) < HOME_AFTER_MS) return;
   const bool on_home_tab = lv_screen_active() == scr_home && !lv_obj_has_flag(page_home, LV_OBJ_FLAG_HIDDEN);
   if (on_home_tab && !dotfx::finish_showing()) return;
@@ -4641,7 +4640,7 @@ void sim_show(int which, int recipe) {
     case 18: lv_screen_load(scr_home); set_tab(1); set_seg(0); break;
     case 19: confirm("Delete recipe?", "It will also be deleted from your xBloom account.", "Delete", nullptr); break;
     case 20: show(cf_layer, false); break;
-    case 21: brewing(0, 0, 0); intro_for = 0; refresh_detail(); brew_started(); break;  // brew-start animation
+    case 21: brewing(0, 0, 0); scene_for = 0; refresh_detail(); brew_started(); break;  // brewing scene
     case 22: dotfx::finish_play(lib[recipe].r.name, 141.3f, 220, 181000); break;
     case 23: clock_color = dotfx::WHITE; show_clock(true); break;
     case 24: clock_color = dotfx::BLUE; show_clock(true); break;
