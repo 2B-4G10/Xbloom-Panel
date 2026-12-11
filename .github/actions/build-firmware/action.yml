@@ -22,12 +22,28 @@ runs:
         cache: pip
         cache-dependency-path: requirements-build.txt
 
-    - name: Cache PlatformIO packages
+    # The ESP-IDF libraries rebuilt for custom_sdkconfig (about 5 minutes) are kept too: the
+    # platform skips the rebuild when sdkconfig.defaults in the project still carries the
+    # checksum of the same settings. So that file is cached with ~/.platformio, one cache per
+    # environment (the emulator's settings differ), keyed on platformio.ini without its
+    # FW_VERSION line (the release workflow changes that line). Exact keys only: libraries
+    # built for other settings or another platform version are never reused.
+    - name: Cache key
+      id: pio-key
+      shell: bash
+      env:
+        PIO_ENV: ${{ inputs.environment }}
+      run: |
+        H=$(cat <(grep -v FW_VERSION platformio.ini) requirements-build.txt requirements-build-overrides.txt | sha256sum | cut -c1-16)
+        echo "key=pio-v3-${{ runner.os }}-py312-$PIO_ENV-$H" >> "$GITHUB_OUTPUT"
+
+    - name: Cache PlatformIO packages and the rebuilt ESP-IDF libraries
       uses: actions/cache@v6
       with:
-        path: ~/.platformio
-        key: pio-v2-${{ runner.os }}-py312-${{ hashFiles('platformio.ini', 'requirements-build.txt', 'requirements-build-overrides.txt') }}
-        restore-keys: pio-v2-${{ runner.os }}-py312-
+        path: |
+          ~/.platformio
+          sdkconfig.defaults
+        key: ${{ steps.pio-key.outputs.key }}
 
     # The ESP32 platform runs a nested build with the PlatformIO Core in ~/.platformio/penv
     # (the pioarduino fork). Install that same core there and use it for the whole build,
