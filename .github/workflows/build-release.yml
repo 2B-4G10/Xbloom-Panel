@@ -183,5 +183,5 @@ jobs:
             git push -q origin main && exit 0
             sleep $((i * 5)); git pull -q --rebase origin main
           done
-          echo "::error::Couldn't push the changelog and update files (main moved). Run changelog.yml for $TAG to retry."
+          echo "::error::Couldn't push the changelog and update files for $TAG (main moved). Panels still find it the old way; write them with tools/update_manifest.py $KIND $TAG and push."
           exit 1
