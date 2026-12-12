@@ -35,6 +35,7 @@
 #include "panel_storage.h"
 #include "recipes.h"
 #include "ui_theme.h"
+#include "wallpaper.h"
 
 using th::hex;
 using namespace th;
@@ -1696,6 +1697,14 @@ uint32_t clock_color_pref() {
 void build_clock() {
   clock_layer = dotfx::clock_create(lv_layer_top());
   lv_obj_add_flag(clock_layer, RTL_KEEP);
+  wallpaper::attach(clock_layer);
+  // A tap closes the preview (Clock options). The screen saver itself never gets
+  // the tap: the touch that wakes the screen is swallowed (main.cpp).
+  lv_obj_add_flag(clock_layer, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(clock_layer, [](lv_event_t *) {
+    ::ui::show_clock(false, false);
+    ::ui::set_dim(100);
+  }, LV_EVENT_CLICKED, nullptr);
   show(clock_layer, false);
 }
 
@@ -1748,7 +1757,7 @@ void refresh_clock() {
 }
 
 // ---- Clock options: at night, Hijri date, prayer times -------------------------------
-lv_obj_t *scr_clockopt, *co_night_dd, *co_city_dd, *co_today_title, *co_today[islamic::N_TIMES][2];
+lv_obj_t *scr_clockopt, *co_paper_dd, *co_night_dd, *co_city_dd, *co_today_title, *co_today[islamic::N_TIMES][2];
 
 void refresh_clock_options() {
   struct tm t;
@@ -1783,13 +1792,27 @@ void build_clock_options() {
   sub_header(scr_clockopt, "Clock", back_to_settings);
   const int rh = 52, col_w = (W - 2 * M - G) / 2, x2 = M + col_w + G, y0 = 96;
 
-  lv_obj_t *night = section(scr_clockopt, "AT NIGHT (11 PM-6 AM)", M, y0, col_w, 1, rh);
+  // A moving picture behind the clock; picking one shows it (a tap returns).
+  lv_obj_t *paper = section(scr_clockopt, "WALLPAPER", M, y0, col_w, 1, rh);
+  co_paper_dd = dropdown(row(paper, 0, rh, "Behind the clock", nullptr, nullptr), "Plain\nSteam\nFloating dots\nNight sky",
+                         [](lv_event_t *e) {
+                           const int w = chosen(e) % wallpaper::COUNT;
+                           net::set_pref_wallpaper(w);
+                           if (w == wallpaper::PLAIN) return;
+                           ::ui::show_clock(true, true);  // a preview, as bright as the real one (main.cpp)
+                           ::ui::set_dim(30);
+                         });
+  lv_obj_set_width(co_paper_dd, 170);
+  lv_dropdown_set_selected(co_paper_dd, (uint32_t)LV_CLAMP(0, net::pref_wallpaper(), wallpaper::COUNT - 1));
+
+  const int yn = y0 + 24 + rh + G;
+  lv_obj_t *night = section(scr_clockopt, "AT NIGHT (11 PM-6 AM)", M, yn, col_w, 1, rh);
   co_night_dd = dropdown(row(night, 0, rh, "Idle clock", nullptr, nullptr), "As by day\nDim clock\nScreen off",
                          [](lv_event_t *e) { net::set_pref_night_mode(chosen(e) % 3); });
   lv_obj_set_width(co_night_dd, 170);
   lv_dropdown_set_selected(co_night_dd, (uint32_t)LV_CLAMP(0, net::pref_night_mode(), 2));
 
-  const int y1 = y0 + 24 + rh + G;
+  const int y1 = yn + 24 + rh + G;
   lv_obj_t *under = section(scr_clockopt, "UNDER THE CLOCK", M, y1, col_w, 3, rh);
   toggle(row(under, 0, rh, "Hijri date", nullptr, nullptr), net::pref_hijri(),
          [](lv_event_t *e) { net::set_pref_hijri(switched_on(e)); });
@@ -3734,6 +3757,7 @@ backup::Settings current_settings() {
   s.lang = net::pref_lang();
   s.update_mode = net::update_mode();
   s.crash_mode = net::crash_mode();
+  s.wallpaper = net::pref_wallpaper();
   s.saved_at = net::time_valid() ? (int64_t)time(nullptr) : 0;
   return s;
 }
@@ -3789,6 +3813,7 @@ void restore_backup() {
   net::set_pref_lang(s.lang);
   net::set_update_mode(s.update_mode);
   net::set_crash_mode(s.crash_mode);
+  net::set_pref_wallpaper(s.wallpaper);
   show_toast(s.lang >= 1 ? "جارٍ إعادة التشغيل..." : "Restarting...");
   lv_timer_set_repeat_count(lv_timer_create([](lv_timer_t *) { restart_panel(); }, 1200, nullptr), 1);
 }
@@ -4562,11 +4587,16 @@ bool busy() {
   return flow != Flow::Idle || grinding || pouring || sw_running || net::update_state() == net::Upd::Receiving;
 }
 
-void show_clock(bool on) {
+// live: with the moving wallpaper (not at night with "At night: Dim clock").
+void show_clock(bool on, bool live) {
   if (on) {
     refresh_clock();
     lv_obj_move_foreground(clock_layer);
   }
+  if (on && live)
+    wallpaper::play(net::pref_wallpaper(), clock_color_pref());
+  else
+    wallpaper::stop();
   show(clock_layer, on);
 }
 

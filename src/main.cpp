@@ -172,7 +172,8 @@ uint32_t sleep_after_ms() {
 void set_screen(Screen s) {
   if (s == screen) return;
   screen = s;
-  ui::show_clock(s == Screen::Clock || s == Screen::NightClock);
+  // The wallpaper moves only on the clock by day (and at night "As by day"): never on the dim night clock.
+  ui::show_clock(s == Screen::Clock || s == Screen::NightClock, s == Screen::Clock);
   ui::set_dim(picture_level(s));
   uint8_t level = backlight_level(s);
   // Through LovyanGFX's I2C driver, which the touch polling also uses, so they never collide.

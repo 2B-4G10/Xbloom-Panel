@@ -15,11 +15,11 @@ extern const char *const NAME;  // the recipe's name
 
 struct Settings {
   int brightness = 100, sleep_min = 3, clock = 1, clock_color = 0, night_mode = 0, hijri = 0, prayer = 0, city = 0,
-      lang = 0, update_mode = 0, crash_mode = 0;
+      lang = 0, update_mode = 0, crash_mode = 0, wallpaper = 3;
   int64_t saved_at = 0;  // epoch seconds, 0 if the clock wasn't set
 };
 
-std::string encode(const Settings &s);              // "b80 s3 c1 k0 n0 h0 p0 y0 l0 u0 r0 t1796000000"
+std::string encode(const Settings &s);              // "b80 s3 c1 k0 n0 h0 p0 y0 l0 u0 r0 w1 t1796000000"
 bool decode(const std::string &text, Settings &s);  // false if it holds no settings
 bool is_backup(const PanelRecipe &p);
 // A recipe the cloud accepts (a valid brew, never meant to be brewed) holding the settings.

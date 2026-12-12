@@ -2,6 +2,8 @@
 #define LV_CONF_H
 
 #define LV_COLOR_DEPTH 16
+// Room for the live wallpaper's many small redraws (past this LVGL redraws the whole screen).
+#define LV_INV_BUF_SIZE 64
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_CUSTOM  /* src/lv_mem_psram.c */
 #define LV_USE_STDLIB_STRING LV_STDLIB_BUILTIN
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN

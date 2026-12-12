@@ -67,6 +67,9 @@ int pref_sleep_min() { return sleep_m; }
 void set_pref_sleep_min(int m) { sleep_m = m; }
 int pref_clock_color() { return ccolor; }
 void set_pref_clock_color(int c) { ccolor = c; }
+static int wallpaper_ = getenv("SIM_WALLPAPER") ? atoi(getenv("SIM_WALLPAPER")) : 1;
+int pref_wallpaper() { return wallpaper_; }
+void set_pref_wallpaper(int w) { wallpaper_ = w; }
 static int bright_ = 100;
 bool beta() { return false; }
 bool beta_password_ok(const char *) { return true; }

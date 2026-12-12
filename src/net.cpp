@@ -65,7 +65,7 @@ DNSServer dns;
 struct {
   bool clock = true, hijri = false, prayer = false;
   int night_mode = 0, city = 0;
-  int sleep_min = 3, clock_color = 0, lang = 0, upd_mode = 0, brightness = 100, crash_mode = 0;
+  int sleep_min = 3, clock_color = 0, wallpaper = 0, lang = 0, upd_mode = 0, brightness = 100, crash_mode = 0;
   bool beta = false;
   uint32_t snooze_until = 0;      // epoch seconds ("Remind me tomorrow")
 } prefs;
@@ -924,6 +924,7 @@ void begin() {
   prefs.city = settings.getInt("city", 0);
   prefs.sleep_min = settings.getInt("sleep", 3);
   prefs.clock_color = settings.getInt("ccolor", 0);
+  prefs.wallpaper = settings.getInt("wallpaper", 3);  // Night sky unless changed
   prefs.lang = settings.getInt("lang", 0);
   prefs.upd_mode = settings.getInt("updmode", 0);
   prefs.brightness = settings.getInt("bright", 100);
@@ -1045,6 +1046,8 @@ int pref_sleep_min() { return prefs.sleep_min; }
 void set_pref_sleep_min(int m) { prefs.sleep_min = m; settings.putInt("sleep", m); }
 int pref_clock_color() { return prefs.clock_color; }
 void set_pref_clock_color(int c) { prefs.clock_color = c; settings.putInt("ccolor", c); }
+int pref_wallpaper() { return prefs.wallpaper; }
+void set_pref_wallpaper(int w) { prefs.wallpaper = w; settings.putInt("wallpaper", w); }
 int pref_brightness() { return prefs.brightness; }
 void set_pref_brightness(int pct) { prefs.brightness = pct; settings.putInt("bright", pct); }
 const char *last_version() { return g_last_ver; }

@@ -6,6 +6,7 @@
 #include <vector>
 #include "ui.h"
 #include "ble_link.h"
+#include "panel_net.h"
 static uint32_t now = 100000;
 uint32_t millis() { return now; }
 static std::deque<UiEvent> evq;
@@ -16,7 +17,9 @@ bool poll(UiEvent &e) { if (evq.empty()) return false; e = evq.front(); evq.pop_
 LinkState state() { return LinkState::Connected; }
 }
 static uint16_t fb[800 * 480];
+static long flushed_px = 0;  // pixels redrawn, for the wallpaper's cost
 static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
+  flushed_px += (long)(a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
   for (int y = a->y1; y <= a->y2; ++y)
     memcpy(&fb[y * 800 + a->x1], px + ((y - a->y1) * (a->x2 - a->x1 + 1)) * 2, (a->x2 - a->x1 + 1) * 2);
   lv_display_flush_ready(d);
@@ -130,6 +133,23 @@ int main(int argc, char **argv) {
     save("ds_tabbar.ppm");
     ui::sim_show(28, 0); run(800); save("ds_store.ppm");
     ui::sim_show(29, 0); run(800); save("ds_closed.ppm");
+    return 0;
+  }
+  if (argc > 1 && !strcmp(argv[1], "wallpaper")) {  // the live wallpapers behind the idle clock, as frames
+    ev(UiEvType::Link, 3, 0, "XBLOOM 381"); run(500);
+    ui::sim_show(38, 0); run(800); save("wp_options.ppm");
+    ui::sim_show(14, 0); run(200);
+    const int every = argc > 2 ? atoi(argv[2]) : 100, ms = argc > 3 ? atoi(argv[3]) : 6000;
+    for (int w = 1; w <= 3; ++w) {
+      net::set_pref_wallpaper(w);
+      ui::sim_show(13, 0); ui::set_dim(30); run(3000);  // past the fade-in
+      flushed_px = 0;
+      char prefix[16]; snprintf(prefix, sizeof prefix, "wp%d", w);
+      frames(prefix, ms, every);
+      fprintf(stderr, "wallpaper %d: %.1f%% of the screen redrawn per 50 ms step\n", w,
+              100.0 * flushed_px / (ms / 50.0) / (800 * 480));
+      ui::sim_show(14, 0); ui::set_dim(100); run(200);
+    }
     return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "homekit")) {  // SIM_HOMEKIT=off|wait|added, see homekit_stub.cpp
