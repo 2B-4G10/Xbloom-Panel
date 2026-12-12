@@ -1,0 +1,10 @@
+{
+  "tag": "v4.20.003-ds.35",
+  "version": "4.20.003",
+  "build": 35,
+  "channel": "stable",
+  "file": "xbloom-panel-doubleshot-UPDATE-WiFi-or-USB.bin",
+  "url": "https://github.com/2B-4G10/Xbloom-Panel/releases/download/v4.20.003-ds.35/xbloom-panel-doubleshot-UPDATE-WiFi-or-USB.bin",
+  "size": 4609280,
+  "sha256": "794f46b9a1c0e303633bdebc3eba8c1634dd4f9aa57145f66e325dc33efad760"
+}

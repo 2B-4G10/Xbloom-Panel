@@ -92,7 +92,11 @@ void fail_update(const char *why) {
 
 // ---- updates from GitHub ------------------------------------------------------------
 constexpr const char *RELEASES = "https://github.com/2B-4G10/Xbloom-Panel/releases";
-constexpr const char *LATEST_ANY = "https://api.github.com/repos/2B-4G10/Xbloom-Panel/releases?per_page=1";  // beta
+constexpr const char *LATEST_ANY = "https://api.github.com/repos/2B-4G10/Xbloom-Panel/releases?per_page=1";  // beta, fallback
+// Where each channel's newest release is written down (.github/update/*.json, kept by the release
+// workflows). A plain file has no 60-an-hour limit like GitHub's API, which turns panels away when
+// many share one internet connection.
+constexpr const char *MANIFEST = "https://raw.githubusercontent.com/2B-4G10/Xbloom-Panel/main/.github/update/%s.json";
 constexpr const char *BACKEND = "https://xbloom-panel.scholar30.workers.dev";
 #ifdef XB_EMULATOR
 constexpr const char *BACKEND_QS = "?test=1";  // the backend checks test calls but keeps nothing
@@ -165,23 +169,46 @@ void finish(esp_http_client_handle_t http) {
 
 bool fetch_text(const char *url, std::string &out, int *status_out = nullptr);
 
+// The string value of "key" in a small JSON reply ("tag": "v4.20.003-ds.25"), or "".
+std::string json_string(const std::string &json, const char *key) {
+  const std::string k = std::string("\"") + key + "\"";
+  size_t at = json.find(k);
+  if (at == std::string::npos) return "";
+  at = json.find_first_not_of(" \t\r\n", at + k.size());
+  if (at == std::string::npos || json[at] != ':') return "";
+  at = json.find_first_not_of(" \t\r\n", at + 1);
+  if (at == std::string::npos || json[at] != '"') return "";
+  const size_t end = json.find('"', at + 1);
+  return end == std::string::npos ? "" : json.substr(at + 1, end - at - 1);
+}
+
 void check_latest() {
   g_online = net::Online::Checking;
   last_check = millis();
   char location[200] = "";
   int status = 0;
   int64_t length = 0;
-  if (prefs_beta()) {
+  // First the channel's update file: {"tag": "v4.20.003-ds.25", ...}.
+  {
+    char url[128];
+    snprintf(url, sizeof url, MANIFEST, prefs_beta() ? "beta" : "stable");
+    std::string reply;
+    const std::string tag = fetch_text(url, reply, &status) ? json_string(reply, "tag") : "";
+    if (!tag.empty()) snprintf(location, sizeof location, "/tag/%s", tag.c_str());
+    else Serial.printf("[update] no update file (status %d), asking GitHub instead\n", status);
+  }
+  // Otherwise the way panels before 4.20.006 ask (they still do, so it keeps working).
+  if (location[0]) {
+    Serial.printf("[update] update file: %s\n", location + 5);
+  } else if (prefs_beta()) {
     // Beta: the newest release of any kind, from the API ("tag_name":"v4.20.003-ds.25").
     std::string reply;
     if (fetch_text(LATEST_ANY, reply, &status)) {
-      const size_t at = reply.find("\"tag_name\":\"");
-      if (at != std::string::npos) {
-        const size_t end = reply.find('"', at + 12);
-        snprintf(location, sizeof location, "/tag/%s", reply.substr(at + 12, end - at - 12).c_str());
-      }
+      const std::string tag = json_string(reply, "tag_name");
+      if (!tag.empty()) snprintf(location, sizeof location, "/tag/%s", tag.c_str());
     }
   } else {
+    // The newest stable release is wherever /releases/latest redirects to.
     const std::string url = std::string(RELEASES) + "/latest";
     esp_http_client_handle_t http = open_url(url.c_str(), status, length, grab_location, location, false);
     if (http) finish(http);

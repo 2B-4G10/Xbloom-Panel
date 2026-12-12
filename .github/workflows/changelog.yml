@@ -1,6 +1,7 @@
 # A beta promoted to stable by hand (its "Set as a pre-release" box unticked on the release
-# page) goes in CHANGELOG.md too, is marked as stable in BETA-CHANGELOG.md, and the pending
-# notes start empty. Releases the weekly workflow publishes don't start this one (GitHub doesn't
+# page) goes in CHANGELOG.md too, is marked as stable in BETA-CHANGELOG.md, the pending
+# notes start empty, and the update file every panel reads (.github/update/stable.json)
+# points at it. Releases the weekly workflow publishes don't start this one (GitHub doesn't
 # chain runs started by its built-in token); that workflow updates the changelogs itself.
 # "Run workflow" does the same for a tag by hand, and with "promote" also makes that beta stable. Running it twice changes nothing.
 name: Changelog for a promoted beta
@@ -59,9 +60,16 @@ jobs:
             || { echo "::warning::$TAG is still a pre-release; nothing to do"; exit 0; }
           gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
           python3 tools/changelog.py stable "$TAG" "$RUNNER_TEMP/notes.md"
+          # Point the update files panels read (.github/update/*.json) at it.
+          gh release download "$TAG" -p SHA256SUMS.txt -p xbloom-panel-doubleshot-UPDATE-WiFi-or-USB.bin -D "$RUNNER_TEMP/release"
+          python3 tools/update_manifest.py stable "$TAG" "$RUNNER_TEMP/release"
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add CHANGELOG.md BETA-CHANGELOG.md .github/release-notes.md .github/release-notes
-          git diff --cached --quiet && { echo "Changelog already has $TAG"; exit 0; }
+          git add CHANGELOG.md BETA-CHANGELOG.md .github/release-notes.md .github/release-notes .github/update
+          git diff --cached --quiet && { echo "Changelog and update files already have $TAG"; exit 0; }
           git commit -q -m "Changelog for $TAG, now stable [skip ci]"
-          git push -q origin main
+          for i in 1 2 3 4; do
+            git push -q origin main && exit 0
+            sleep $((i * 5)); git pull -q --rebase origin main
+          done
+          exit 1

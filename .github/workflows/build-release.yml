@@ -61,7 +61,7 @@ jobs:
           if [ "$EVENT" != schedule ] && [ "$EVENT" != workflow_dispatch ]; then
             echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [ "$FORCE" = true ] || [ -z "$PREV" ] || [ -n "$(git log --format=%h "$PREV..HEAD" -- . ':!CHANGELOG.md' ':!BETA-CHANGELOG.md' ':!.github/release-notes' ':!.github/release-notes.md')" ]; then
+          if [ "$FORCE" = true ] || [ -z "$PREV" ] || [ -n "$(git log --format=%h "$PREV..HEAD" -- . ':!CHANGELOG.md' ':!BETA-CHANGELOG.md' ':!.github/release-notes' ':!.github/release-notes.md' ':!.github/update')" ]; then
             echo "Changes since ${PREV:-the beginning}: releasing."
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
@@ -133,7 +133,7 @@ jobs:
             if [ -n "$NOTES" ]; then
               echo "$NOTES"
             else
-              LOG=$(git log --no-merges --pretty='- %s' "${RANGE[@]}" -- . ':!CHANGELOG.md' ':!BETA-CHANGELOG.md' ':!.github/release-notes' ':!.github/release-notes.md')
+              LOG=$(git log --no-merges --pretty='- %s' "${RANGE[@]}" -- . ':!CHANGELOG.md' ':!BETA-CHANGELOG.md' ':!.github/release-notes' ':!.github/release-notes.md' ':!.github/update')
               echo "${LOG:-- Rebuilt with no source changes}"
             fi
             echo
@@ -165,7 +165,8 @@ jobs:
       # A beta goes in BETA-CHANGELOG.md and keeps the pending notes for the stable release.
       # A stable release goes in CHANGELOG.md, marks the betas it carries as released, and
       # empties the pending notes. (A beta promoted by hand is handled by changelog.yml.)
-      - name: Add it to the changelog
+      # The update files panels read (.github/update/*.json) now point at this release.
+      - name: Add it to the changelog and the update files
         env:
           KIND: ${{ inputs.stable == true && 'stable' || 'beta' }}
         run: |
@@ -173,7 +174,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q main && git pull -q --ff-only
           python3 tools/changelog.py "$KIND" "$TAG" notes.md
-          git add CHANGELOG.md BETA-CHANGELOG.md .github/release-notes.md .github/release-notes
+          python3 tools/update_manifest.py "$KIND" "$TAG" dist
+          git add CHANGELOG.md BETA-CHANGELOG.md .github/release-notes.md .github/release-notes .github/update
           git diff --cached --quiet && exit 0
           git commit -q -m "Changelog for $TAG [skip ci]"
-          git push -q origin main || echo "::warning::Couldn't push the changelog (main moved); the release notes are complete."
+          # Panels find the release through the update files, so try hard to get them out.
+          for i in 1 2 3 4; do
+            git push -q origin main && exit 0
+            sleep $((i * 5)); git pull -q --rebase origin main
+          done
+          echo "::error::Couldn't push the changelog and update files (main moved). Run changelog.yml for $TAG to retry."
+          exit 1
