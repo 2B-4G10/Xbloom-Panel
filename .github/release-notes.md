@@ -12,12 +12,13 @@ Example:
 Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 -->
 > [!TIP]
-> **Your coffee on a timer, and on Apple Home and Alexa.** Three new things, plus Arabic polish and a newer foundation. Everything new is off or out of the way until you go looking for it, so your panel looks and works as before.
+> **Your coffee on a timer, on Apple Home and Alexa, and stars behind the clock.** Four new things, plus Arabic polish and a newer foundation. Apart from the starry clock, everything new is off or out of the way until you go looking for it.
 
 ### ✨ New
 - ⏰ **Brew timers on every recipe.** Open any recipe and tap **Timer** at the top: pick a time on the wheels and, if you like, the days of the week, then **Save**. Put the beans in and your cup on the scale beforehand, and the panel starts the brew by itself at that time, with no "Place your cup" question. Pick no days to brew once, or days to repeat every week, and add more timers for other days and times (say 6:30 AM Sun-Thu and 8:00 AM Fri Sat). A bell and the next time sit in the status bar, and the button counts down: **6:30 AM · in 8 h 30 min**. Tap it to see, change or delete a recipe's timers. Works for every recipe, including ones you add later.
 - 🏠 **Apple Home and Siri.** Turn on **Apple Home** in **Settings → Apple Home & Alexa** and the panel shows a code: in the Home app on your iPhone tap **+**, **Add Accessory** and scan it. No hub or bridge needed. You get a **Brew coffee** switch that brews your last recipe (turn it off to stop), a **Coffee ready** sensor that opens when your coffee is done, and a switch for each favourite recipe, named after it. Say **"Hey Siri, turn on Brew coffee"**, or use them in your Home automations.
 - 🔵 **Alexa.** Turn on **Alexa** on the same screen and say **"Alexa, discover devices"** to an Echo on the same Wi-Fi. It finds **Brew coffee** and your favourite recipes as lights, with no skill to install and no account to link: **"Alexa, turn on Brew coffee"**, or add them to your Alexa routines.
+- 🌌 **A live wallpaper behind the clock.** When the screen goes to sleep, the idle clock now sits in a **night sky**: stars twinkle around the time, and every so often a shooting star crosses the screen. Prefer something else? **Settings → Clock options → Wallpaper** has **Steam** (soft coffee steam rising), **Floating dots** (slow bubbles in white, coffee and cream) and **Plain** (black, as before). Picking one shows it straight away; tap to come back.
 
 ### 🛠️ Improved
 - 🇸🇦 **The clock speaks Arabic.** With the panel in Arabic, the idle clock shows the day and month, the Hijri date and the next prayer in Arabic letters, still drawn in dots: **الاثنين ٢ نوفمبر**, **٢٢ جمادى الأولى ١٤٤٨**, **الظهر ١١:٣٧**. The big time uses Arabic digits too when you've chosen them.
@@ -42,6 +43,7 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - For a notification when your coffee is ready: in the Home app, open **Coffee ready**, then **Settings → Status and Notifications** and turn on **Allow Notifications**.
 - The machine's name now shows only on the **xBloom** tab: its old row in **Settings** made way for **Apple Home & Alexa**.
 - Alexa is off until you turn it on, and it switches on and off at once, with no restart. Your Echo needs to be on the same Wi-Fi as the panel. Alexa sees the brew switches as lights, so it may say "OK" and show them under **Lights**.
+- The wallpaper moves only while the clock is showing. With **At night: Dim clock**, the night clock stays still and dark, and with **Screen off** nothing is drawn at all. It's drawn by the panel itself (no pictures), so it's light on the panel and doesn't slow Bluetooth, Wi-Fi or Apple Home. Your choice is kept in the settings backup.
 
 ### 🔄 Updating
 **Settings → Software update → Install**, or just tap **Ok** when the panel asks. This is a **beta**: it reaches panels with **Beta updates** on first.
@@ -51,12 +53,13 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 **🇸🇦 بالعربية**
 
 > [!TIP]
-> **قهوتك بمؤقت، وعلى Apple Home وAlexa.** ثلاثة أشياء جديدة، مع لمسات عربية وأساس أحدث. كل جديد متوقف أو بعيد عن الطريق حتى تبحث عنه، فتبدو شاشتك وتعمل كما كانت.
+> **قهوتك بمؤقت، وعلى Apple Home وAlexa، ونجوم خلف الساعة.** أربعة أشياء جديدة، مع لمسات عربية وأساس أحدث. وما عدا الساعة المرصّعة بالنجوم، كل جديد متوقف أو بعيد عن الطريق حتى تبحث عنه.
 
 ### ✨ جديد
 - ⏰ **مؤقتات تحضير في كل وصفة.** افتح أي وصفة والمس **المؤقت** في الأعلى: اختر وقتًا من العجلات، وأيام الأسبوع إن شئت، ثم **حفظ**. ضع البن وكوبك على الميزان مسبقًا، فتبدأ الشاشة التحضير بنفسها في ذلك الوقت، دون سؤال "ضع كوبك". لا تختر أيامًا ليحضّر مرة واحدة، أو اختر أيامًا ليتكرر كل أسبوع، وأضف مؤقتات أخرى لأيام وأوقات مختلفة (مثلًا ٦:٣٠ ص من الأحد إلى الخميس، و٨:٠٠ ص الجمعة والسبت). يظهر جرس والوقت القادم في شريط الحالة، والزر يعدّ تنازليًا: **٦:٣٠ ص · بعد ٨ س و٣٠ د**. المسه لترى مؤقتات الوصفة أو تغيّرها أو تحذفها. يعمل مع كل وصفة، ومنها ما تضيفه لاحقًا.
 - 🏠 **Apple Home وSiri.** شغّل **Apple Home** من **الإعدادات ← Apple Home و Alexa** فتعرض الشاشة رمزًا: في تطبيق المنزل على الآيفون المس **+** ثم **إضافة ملحق** وامسحه. لا تحتاج إلى جهاز وسيط. ستجد مفتاح **Brew coffee** يحضّر آخر وصفة (أطفئه لإيقاف التحضير)، ومستشعر **Coffee ready** يُفتح حين تجهز قهوتك، ومفتاحًا لكل وصفة مفضلة باسمها. قل **"Hey Siri, turn on Brew coffee"**، أو استخدمها في أتمتة تطبيق المنزل.
 - 🔵 **Alexa.** شغّل **Alexa** من الشاشة نفسها وقل **"Alexa, discover devices"** لجهاز Echo على نفس شبكة الواي فاي. يجد **Brew coffee** ووصفاتك المفضلة كأضواء، دون مهارة تثبّتها ولا حساب تربطه: **"Alexa, turn on Brew coffee"**، أو أضفها إلى روتينات Alexa.
+- 🌌 **خلفية حيّة خلف الساعة.** حين تنام الشاشة، تظهر ساعة الانتظار الآن في **سماء الليل**: نجوم تتلألأ حول الوقت، وبين حين وآخر يعبر الشاشة شهاب. تفضّل غيرها؟ في **الإعدادات ← خيارات الساعة ← الخلفية** تجد **بخار القهوة** (بخار ناعم يتصاعد)، و**نقاط عائمة** (فقاعات هادئة بالأبيض ولون القهوة والكريمي)، و**سادة** (سوداء كما كانت). اختيارك يظهر فورًا؛ المس الشاشة للعودة.
 
 ### 🛠️ تحسينات
 - 🇸🇦 **الساعة تتكلم العربية.** حين تكون الشاشة بالعربية، تعرض ساعة الانتظار اليوم والشهر والتاريخ الهجري والصلاة القادمة بحروف عربية، مرسومة بالنقاط كذلك: **الاثنين ٢ نوفمبر**، **٢٢ جمادى الأولى ١٤٤٨**، **الظهر ١١:٣٧**. والوقت الكبير بالأرقام العربية أيضًا إن اخترتها.
@@ -81,6 +84,7 @@ Berry Bomb, for fruity natural coffees, under Recipes → Starter.
 - لتصلك إشعارات حين تجهز قهوتك: في تطبيق المنزل افتح **Coffee ready**، ثم **الإعدادات ← الحالة والإشعارات** وفعّل **السماح بالإشعارات**.
 - اسم الآلة يظهر الآن في تبويب **xBloom** فقط: صفّه القديم في **الإعدادات** صار لـ **Apple Home و Alexa**.
 - Alexa متوقفة حتى تشغّلها، وتعمل وتتوقف فورًا دون إعادة تشغيل. يجب أن يكون جهاز Echo على نفس شبكة الواي فاي التي عليها الشاشة. ترى Alexa مفاتيح التحضير كأضواء، فقد تقول "OK" وتعرضها تحت **الأضواء**.
+- الخلفية تتحرك فقط أثناء ظهور الساعة. مع **ليلًا: ساعة خافتة** تبقى ساعة الليل ثابتة وداكنة، ومع **إطفاء الشاشة** لا يُرسم شيء. ترسمها الشاشة بنفسها (دون صور)، فهي خفيفة عليها ولا تبطئ البلوتوث أو الواي فاي أو Apple Home. ويُحفظ اختيارك في النسخة الاحتياطية للإعدادات.
 
 ### 🔄 التحديث
 **الإعدادات ← تحديث البرنامج ← تثبيت**، أو المس **موافق** فقط عندما تسألك الشاشة. هذا إصدار **تجريبي**: يصل أولًا إلى الشاشات التي فُعّلت فيها **تحديثات تجريبية**.
