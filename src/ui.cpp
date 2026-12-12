@@ -1794,7 +1794,7 @@ void build_clock_options() {
 
   // A moving picture behind the clock; picking one shows it (a tap returns).
   lv_obj_t *paper = section(scr_clockopt, "WALLPAPER", M, y0, col_w, 1, rh);
-  co_paper_dd = dropdown(row(paper, 0, rh, "Behind the clock", nullptr, nullptr), "Plain\nSteam\nFloating dots\nNight sky",
+  co_paper_dd = dropdown(row(paper, 0, rh, "Behind the clock", nullptr, nullptr), "Plain\nSteam\nFloating dots\nNight sky\nCat",
                          [](lv_event_t *e) {
                            const int w = chosen(e) % wallpaper::COUNT;
                            net::set_pref_wallpaper(w);

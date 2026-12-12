@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
     ui::sim_show(38, 0); run(800); save("wp_options.ppm");
     ui::sim_show(14, 0); run(200);
     const int every = argc > 2 ? atoi(argv[2]) : 100, ms = argc > 3 ? atoi(argv[3]) : 6000;
-    for (int w = 1; w <= 3; ++w) {
+    for (int w = argc > 4 ? atoi(argv[4]) : 1; w <= (argc > 4 ? atoi(argv[4]) : 4); ++w) {
       net::set_pref_wallpaper(w);
       ui::sim_show(13, 0); ui::set_dim(30); run(3000);  // past the fade-in
       flushed_px = 0;

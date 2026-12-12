@@ -96,7 +96,7 @@ int pref_sleep_min();                // screen off (or clock) after this many id
 void set_pref_sleep_min(int m);
 int pref_clock_color();              // 0 white, 1 blue, 2 brown
 void set_pref_clock_color(int c);
-int pref_wallpaper();                // behind the idle clock: 0 plain, 1 steam, 2 floating dots, 3 night sky
+int pref_wallpaper();                // behind the idle clock: 0 plain, 1 steam, 2 floating dots, 3 night sky, 4 cat
 void set_pref_wallpaper(int w);
 int pref_brightness();               // 20..100 %, the picture (the backlight stays full: no buzz)
 void set_pref_brightness(int pct);

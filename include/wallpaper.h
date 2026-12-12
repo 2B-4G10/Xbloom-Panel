@@ -6,7 +6,7 @@
 
 namespace wallpaper {
 
-enum Style { PLAIN = 0, STEAM, DRIFT, STARS, COUNT };
+enum Style { PLAIN = 0, STEAM, DRIFT, STARS, CAT, COUNT };
 
 // Adds the wallpaper to the clock layer, behind the clock (call once).
 void attach(lv_obj_t *clock_layer);

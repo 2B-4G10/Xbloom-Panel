@@ -117,7 +117,7 @@ Entry table[] = {
   {"UNDER THE CLOCK", "أسفل الساعة"},
   {"WALLPAPER", "الخلفية"},
   {"Behind the clock", "خلف الساعة"},
-  {"Plain\nSteam\nFloating dots\nNight sky", "سادة\nبخار القهوة\nنقاط عائمة\nسماء الليل"},
+  {"Plain\nSteam\nFloating dots\nNight sky\nCat", "سادة\nبخار القهوة\nنقاط عائمة\nسماء الليل\nقطة"},
   {"Hijri date", "التاريخ الهجري"},
   {"Next prayer", "الصلاة القادمة"},
   {"City", "المدينة"},

@@ -18,7 +18,7 @@ const Field FIELDS[] = {
     {'b', &Settings::brightness, 20, 100}, {'s', &Settings::sleep_min, 0, 60}, {'c', &Settings::clock, 0, 1},
     {'k', &Settings::clock_color, 0, 2},   {'n', &Settings::night_mode, 0, 2}, {'h', &Settings::hijri, 0, 1},
     {'p', &Settings::prayer, 0, 1},        {'y', &Settings::city, 0, 99},      {'l', &Settings::lang, 0, 2},
-    {'u', &Settings::update_mode, 0, 2},   {'r', &Settings::crash_mode, 0, 2}, {'w', &Settings::wallpaper, 0, 3},
+    {'u', &Settings::update_mode, 0, 2},   {'r', &Settings::crash_mode, 0, 2}, {'w', &Settings::wallpaper, 0, 4},
 };
 const int PER_POUR = 23;  // a pour name holds 23 bytes on the panel
 }  // namespace
